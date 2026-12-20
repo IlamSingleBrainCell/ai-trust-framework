@@ -3,6 +3,6 @@
   "private":true,
   "type":"module",
   "dependencies":{"@aitrust/client":"file:../../sdk/typescript","react":"^18.3.1"},
-  "devDependencies":{"typescript":"^5.8.3","@types/react":"^18.3.0"},
+  "devDependencies":{"typescript":"^7.0.2","@types/react":"^18.3.0"},
   "scripts":{"check":"tsc --strict --target ES2022 --module NodeNext --jsx react-jsx --outDir dist Support.tsx route.ts"}
 }
