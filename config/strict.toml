@@ -1,0 +1,12 @@
+[model]
+provider = "first"
+[retrieval]
+provider = "jaccard"
+[modules]
+security = "no_email"
+orchestration = "grounded"
+storage = "sqlite"
+validation = "verbatim"
+experience = "numbered"
+[operations]
+audit = "runtime/strict.sqlite"

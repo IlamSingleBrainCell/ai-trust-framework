@@ -1,6 +1,19 @@
-# AI Trust Framework
+# AI Trust Framework 1.0
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Modular integration
+
+Inspect the [15 interchangeable modules](aitrust/modules), their [call signatures](docs/coverage.md) and the [Trust Centre control mapping](trust/modules.json). Each adapter can be replaced in application code. A TOML overlay selects registered adapters.
+
+```sh
+python -m aitrust modules
+python -m aitrust evaluate
+python -m aitrust --config config/strict.toml ask "shipping"
+python -m aitrust --config config/strict.toml evaluate
+```
+
+The strict example runs locally, uses SQLite and supplies numbered source references. The included four-case evaluation is a smoke test. See [release review](docs/assurance.md) for the profile fingerprint required when migrating evidence from 0.1.
 
 ## First run
 
@@ -65,12 +78,12 @@ The single-threaded HTTP adapter is for local development. Keep the port private
 
 ## Release review
 
-Copy `templates/evidence.json` to the ignored runtime directory, fill in the release identifier and record assessments. Run the gate from the repository root:
+Copy `templates/evidence.json` to the ignored runtime directory, fill in the release identifier, the fingerprint from `python -m aitrust modules` and the reviewed assessments. Run the gate from the repository root:
 
 ```sh
 mkdir -p runtime
 cp templates/evidence.json runtime/evidence.json
-python -m aitrust gate runtime/evidence.json --release v0.1.0
+python -m aitrust gate runtime/evidence.json --release v1.0.0
 ```
 
 An untouched template deliberately fails. A valid release ID with incomplete assessments produces blocking control IDs. CI runs tests only. Wire the gate to your protected release process using evidence from a trusted source.

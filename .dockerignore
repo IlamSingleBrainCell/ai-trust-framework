@@ -8,3 +8,6 @@
 !knowledge/sample.json
 !trust/
 !trust/*.json
+!aitrust/modules/**
+!knowledge/evaluation.json
+!config/strict.toml

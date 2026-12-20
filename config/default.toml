@@ -27,3 +27,18 @@ max_remote_calls = 0
 host = "127.0.0.1"
 port = 8080
 token_env = "AI_API_TOKEN"
+
+[modules]
+engineering = "benchmark"
+serving = "in_process"
+gateway = "direct"
+data = "json"
+storage = "jsonl"
+orchestration = "standard"
+tools = "read_only"
+experience = "plain"
+security = "basic"
+validation = "answered"
+observability = "metadata"
+finops = "counter"
+infrastructure = "local"

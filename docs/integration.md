@@ -5,7 +5,7 @@
 3. Tune `top_k` and `min_matches` for word overlap. The sample English stop list lives in plugins.py. Add your own retrieval function for semantic search or permission filtering. Never share a single unrestricted index between tenants.
 4. Configure character caps, blocked terms, allowed tools and source requirements. The simple substring filter is a demo safeguard. Treat retrieved content and answers as untrusted. Render answers as text.
 5. To use a model, copy `config/gateway.toml` to a local overlay and replace the model name and endpoint. Set AI_MODEL_KEY through your environment. The chat adapter sends the question and matching records to that endpoint using bearer authentication. Review the provider's privacy terms first. HTTP is limited to loopback. Redirects are refused. No automatic retries or provider switching occur.
-6. Run `python -m aitrust --config config/local.toml ask "shipping"`. Credentials are read at invocation. The check command validates local configuration and data without probing the provider. Python does not automatically load .env files.
+6. Run `python -m aitrust --config config/local.toml ask "shipping"`. Credentials are read at invocation. The check command verifies local data, audit directory access and the presence of chat credentials without contacting the provider. Python does not automatically load .env files.
 
 ## Extension contracts
 
@@ -17,7 +17,7 @@ See [custom.py](../examples/custom.py). Register trusted callables before constr
 | models | question, records, model settings | Answer string or UNKNOWN |
 | tools | question, records | JSON-serializable read-only result |
 
-Replace or extend the registry within your application. Set a matching provider name or allowed tool. All model names except extractive consume the model-call quota, including custom models. Only the caller selects tools. Never register side-effecting actions without independent authorization and approval enforcement. Return IDs and text only from trusted adapters.
+Replace or extend the registry within your application. Set a matching provider name or allowed tool. All model names except extractive and first consume the model-call quota, including custom models. Only the caller selects tools. Never register side-effecting actions without independent authorization and approval enforcement. Return IDs and text only from trusted adapters.
 
 ## Operational behaviour
 
