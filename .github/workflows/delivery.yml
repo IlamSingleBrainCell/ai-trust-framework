@@ -64,6 +64,10 @@ jobs:
       - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1
         with:
           cluster_name: aitrust-ci
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        with:
+          cosign-release: v2.6.1
+      - run: bash scripts/check_signature.sh
       - run: bash scripts/check_cluster.sh
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_revision == github.sha
         run: docker save aitrust:ci -o image.tar

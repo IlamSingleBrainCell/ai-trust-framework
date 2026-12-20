@@ -34,3 +34,11 @@ kubectl get configmap ai-trust-config -o yaml | grep -q revision2
 helm rollback ai-trust 1 --wait --timeout 120s
 kubectl get configmap ai-trust-config -o yaml | grep -q demo
 smoke
+# Validate the GitOps resources without installing a controller or syncing.
+crds=https://raw.githubusercontent.com/argoproj/argo-cd/8d0dde1388a92ca4dc0daacec5707f4378b9d06a/manifests/crds
+kubectl create namespace argocd
+for crd in application appproject; do
+  curl -fsS --retry 3 "$crds/$crd-crd.yaml" | kubectl apply --server-side -f -
+done
+kubectl wait --for=condition=Established --timeout=60s crd/applications.argoproj.io crd/appprojects.argoproj.io
+kubectl apply --dry-run=server -f deploy/argocd

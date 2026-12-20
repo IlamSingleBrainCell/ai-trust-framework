@@ -1,0 +1,6 @@
+context      = "my-staging-context"
+namespace    = "ai-trust-staging"
+environment  = "staging"
+image_digest = "sha256:REPLACE_WITH_VERIFIED_DIGEST"
+issuer       = "https://identity.example.invalid/"
+pull_secret  = "ghcr-pull"
