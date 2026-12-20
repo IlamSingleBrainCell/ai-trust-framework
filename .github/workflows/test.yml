@@ -72,3 +72,32 @@ jobs:
       - run: python -m pip install ".[agents]"
       - run: python -m unittest discover -s tests -p test_agents.py -v
       - run: python -m aitrust --config config/agents.toml workflow start shipping --actor operator
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AITRUST_SECURITY_SERVICES: "1"
+      VAULT_TOKEN: ephemeral-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[security]"
+      - name: Start isolated policy and secret services
+        run: |
+          docker run -d --name vault -p 127.0.0.1:8200:8200 \
+            -e VAULT_DEV_ROOT_TOKEN_ID="$VAULT_TOKEN" -e VAULT_DISABLE_MLOCK=true \
+            hashicorp/vault:1.19.5 server -dev -dev-listen-address=0.0.0.0:8200
+          docker run -d --name opa -p 127.0.0.1:8181:8181 \
+            -v "$PWD/trust/access.rego:/access.rego:ro" openpolicyagent/opa:1.4.2 \
+            run --server --addr=0.0.0.0:8181 /access.rego
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:8181/health
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:8200/v1/sys/health
+          curl -fsS -H "X-Vault-Token: $VAULT_TOKEN" -H 'Content-Type: application/json' \
+            -d "{\"data\":{\"checkpoint_key\":\"$(openssl rand -base64 32)\"}}" \
+            http://127.0.0.1:8200/v1/secret/data/aitrust
+      - run: python -m unittest discover -s tests -p test_security.py -v
+      - run: python -m examples.secure

@@ -81,3 +81,16 @@ max_external_calls = 4
 timeout_seconds = 15
 approval_ttl_seconds = 900
 runtime = "native"
+
+[security]
+enabled = false
+issuer = ""
+audience = ""
+public_key_env = "AITRUST_PUBLIC_KEY"
+access_token_env = "AITRUST_ACCESS_TOKEN"
+checkpoint_key_env = "AITRUST_CHECKPOINT_KEY"
+vault_url = ""
+vault_token_env = "VAULT_TOKEN"
+opa_url = ""
+presidio_url = ""
+timeout_seconds = 5

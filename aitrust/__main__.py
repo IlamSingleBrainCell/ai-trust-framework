@@ -1,3 +1,4 @@
+import os
 import argparse
 import json
 from pathlib import Path
@@ -19,13 +20,13 @@ def main():
     actions = flow.add_subparsers(dest="action", required=True)
     start = actions.add_parser("start")
     start.add_argument("question")
-    start.add_argument("--actor", required=True)
+    start.add_argument("--actor")
     actions.add_parser("status").add_argument("run_id")
     for name in ("approve", "reject"):
         decision = actions.add_parser(name)
         decision.add_argument("run_id")
         decision.add_argument("approval_id")
-        decision.add_argument("--reviewer", required=True)
+        decision.add_argument("--reviewer")
     commands.add_parser("ingest")
     forget = commands.add_parser("forget")
     forget.add_argument("session")
@@ -41,6 +42,16 @@ def main():
     args = parser.parse_args()
     try:
         engine = Engine(load(args.config))
+        security = engine.cfg["security"]
+        if security["enabled"] and args.command in ("ask", "workflow"):
+            if any(getattr(args, field, None) is not None for field in ("actor", "reviewer", "session")):
+                parser.error("secure requests use token identities and do not accept sessions")
+            body = {k: v for k, v in vars(args).items()
+                    if k in ("question", "tool", "run_id", "approval_id") and v is not None}
+            result = engine.security.request(os.environ.get(security["access_token_env"], ""),
+                                             getattr(args, "action", "ask"), body)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return {"ok": 0, "completed": 0, "pending": 3}.get(result["status"], 1)
         if args.command == "workflow":
             from .agents import Workflow
             workflow = Workflow(engine)

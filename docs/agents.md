@@ -61,7 +61,7 @@ python -m aitrust --config config/local.toml workflow approve RUN_ID APPROVAL_ID
 python -m aitrust --config config/local.toml workflow reject RUN_ID APPROVAL_ID --reviewer reviewer1
 ```
 
-A different reviewer identifier is required. The CLI trusts labels supplied by its operator. It cannot authenticate a human. For production, authorize the tenant, run owner and reviewer through an identity service before invoking the SDK. Do not expose the journal or CLI directly to end users. The HTTP demo has no workflow execution endpoint.
+A different reviewer identifier is required. The offline CLI trusts labels supplied by its operator. It cannot authenticate a human. For production, authorize the tenant, run owner and reviewer through an identity service before invoking the SDK. Do not expose the journal or CLI directly to end users. The offline HTTP demo has no workflow execution endpoint. The [secure profile](security.md) supports authenticated CLI and HTTP workflows.
 
 Each external step needs a fresh decision. Config changes, an expired approval or a changed knowledge fingerprint prevent dispatch. A conditional SQLite update claims each approval once before sending. HTTP operations carry an Idempotency-Key and A2A uses the approval ID as the message ID. Remote services may ignore these values. MCP does not guarantee deduplication. A failed dispatch is marked uncertain. A crash can leave dispatching or running. Reconcile remote effects manually before starting another run. There is no automatic replay of in-flight actions.
 
@@ -69,7 +69,7 @@ The command exits with 0 on completion, 3 while waiting for approval, 1 for othe
 
 ## Evidence and privacy
 
-The release fingerprint covers the resolved plan, selected OpenAPI binding, allowed agents, operational limits and knowledge configuration. Recreate approval evidence when upgrading. The journal stores plaintext inputs, intermediate outputs and approval previews in runtime/workflows.sqlite. The events table records transitions, timestamps and actor labels. Use a restricted path, retention policy and separate deployment per trust boundary. Protect SQLite files and backups. Tenant scope is a logical partition. Secrets stay in environment variables and must never be included in plans or input text.
+The release fingerprint covers the resolved plan, selected OpenAPI binding, allowed agents, operational limits and knowledge configuration. Recreate approval evidence when upgrading. The offline journal stores plaintext inputs, intermediate outputs and approval previews in runtime/workflows.sqlite. The events table records transitions, timestamps and actor labels. Use a restricted path, retention policy and separate deployment per trust boundary. Protect SQLite files and backups. Tenant scope is a logical partition. Secrets stay in environment variables and must never be included in plans or input text.
 
 Engine call quotas are per process. A new CLI command starts a fresh engine. The workflow has separate limits on total steps and external calls. Use centrally enforced budgets for multiple workers.
 
