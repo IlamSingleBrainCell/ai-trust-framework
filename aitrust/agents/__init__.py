@@ -67,9 +67,10 @@ class Workflow:
         identifier(actor)
         if not self.allowed(question, "input"):
             return {"status": "blocked", "reason": "input_policy"}
-        question = self.engine.security.clean(question)
-        if not self.allowed(question, "input"):
+        cleaned = self.engine.security.clean(question)
+        if cleaned != question and not self.allowed(cleaned, "input"):
             return {"status": "blocked", "reason": "input_policy"}
+        question = cleaned
         state = {"workflow": self.plan["name"], "id": uuid.uuid4().hex, "revision": 0, "cursor": 0, "actor": actor,
                  "fingerprint": self.fingerprint(), "values": {"question": question}}
         self.journal.save(state, "running", "start", actor)
@@ -132,13 +133,14 @@ class Workflow:
             self.journal.save(state, "blocked", step["id"], actor)
             return
         try:
-            output = self.engine.security.clean(output)
+            cleaned = self.engine.security.clean(output)
         except ValueError:
             self.journal.save(state, "error", step["id"], actor)
             return
-        if not self.allowed(output, "output"):
+        if cleaned != output and not self.allowed(cleaned, "output"):
             self.journal.save(state, "blocked", step["id"], actor)
             return
+        output = cleaned
         state["final_step"] = step["id"]
         state["values"][step["id"]] = output
         state["cursor"] += 1

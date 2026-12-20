@@ -100,3 +100,4 @@ jobs:
             -d "{\"data\":{\"checkpoint_key\":\"$(openssl rand -base64 32)\"}}" \
             http://127.0.0.1:8200/v1/secret/data/aitrust
       - run: python -m unittest discover -s tests -p test_security.py -v
+      - run: python -m examples.secure

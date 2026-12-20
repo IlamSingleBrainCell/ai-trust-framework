@@ -80,6 +80,27 @@ class Secure(unittest.TestCase):
         self.addCleanup(app.shutdown)
         return app.server_port
 
+    def test_cli_identity(self):
+        import io
+        from aitrust.__main__ import main
+        os.environ["AITRUST_ACCESS_TOKEN"] = self.token(roles=["operator"])
+        args = ["aitrust", "workflow", "start", "shipping"]
+        with patch("aitrust.__main__.load", return_value=self.cfg), patch("sys.stdout", io.StringIO()) as out:
+            with patch("sys.argv", args):
+                self.assertEqual(main(), 0)
+                self.assertEqual(json.loads(out.getvalue())["status"], "completed")
+            with patch("sys.argv", args + ["--actor", "spoof"]), patch("sys.stderr", io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    main()
+
+    def test_analyzer_failure_prevents_model_call(self):
+        self.cfg["security"]["presidio_url"] = "https://analyzer.invalid/analyze"
+        with patch("aitrust.security.services.exchange", side_effect=Unavailable()), \
+                patch.object(self.engine, "retrieve") as retrieve:
+            result = self.request(self.token(), "ask", {"question":"shipping"})
+            self.assertEqual(result["status"], "error")
+            retrieve.assert_not_called()
+
     def test_http(self):
         port = self.serve(server(self.engine))
         def post(path, token, **body):

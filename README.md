@@ -1,6 +1,12 @@
-# AI Trust Framework 1.3
+# AI Trust Framework 1.4
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 1.4 security and privacy
+
+[Security guide](docs/security.md) · [Secure profile](config/secure.toml) · [OPA policy](trust/access.rego)
+
+Install with `python -m pip install ".[security]"` and try `python -m examples.secure`. The secure profile verifies OAuth2 JWT access tokens, checks tenant and role, masks email addresses, encrypts workflow state and logs authorization decisions. Configure Vault, Presidio and OPA separately as needed. Existing profiles keep their previous behavior.
 
 ## Version 1.3 agent workflows
 
@@ -10,7 +16,7 @@ A Python 3.11+ starter for adding evidence-backed answers, read-only tools and r
 python -m aitrust --config config/agents.toml workflow start shipping --actor operator
 ```
 
-Use native or LangGraph execution, register local agents and compose ordered handoffs. Explicit MCP, A2A, OpenAPI and webhook steps pause for a separate review decision. Run only from a trusted host. The CLI accepts operator-supplied identity labels and stores plaintext checkpoints. Reassess release fingerprints after upgrading.
+Use native or LangGraph execution, register local agents and compose ordered handoffs. Explicit MCP, A2A, OpenAPI and webhook steps pause for a separate review decision. Run only from a trusted host. The offline profile accepts operator-supplied identity labels and stores plaintext checkpoints. Reassess release fingerprints after upgrading.
 
 ## Version 1.2 knowledge and memory
 

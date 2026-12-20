@@ -164,10 +164,10 @@ class Engine:
                     return {"status": "abstain", "reason": "insufficient_evidence"}
             if not a["security"](answer, p, "output"):
                 return {"status": "blocked", "reason": "output_policy"}
-            answer = self.security.clean(answer)
-            if not a["security"](answer, p, "output"):
+            cleaned = self.security.clean(answer)
+            if cleaned != answer and not a["security"](cleaned, p, "output"):
                 return {"status": "blocked", "reason": "output_policy"}
-            result = a["experience"](answer, docs)
+            result = a["experience"](cleaned, docs)
             if self.index:
                 result["references"] = [{k: d[k] for k in ("id", "record", "chunk", "source", "version")}
                                         for d in docs]
