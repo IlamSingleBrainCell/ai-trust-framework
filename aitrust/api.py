@@ -2,7 +2,7 @@ from .security import Forbidden, Unauthorized, Unavailable
 import hmac
 import json
 import os
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 def server(engine):
@@ -28,6 +28,20 @@ def server(engine):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path == "/livez":
+                return self.reply(200, {"status": "live"})
+            if self.path != "/readyz":
+                return self.reply(404, {})
+            try:
+                engine.adapters["infrastructure"](engine.cfg)
+                with engine.cfg["retrieval"]["source"].open("rb") as source:
+                    if not source.read(1):
+                        raise ValueError("empty source")
+            except Exception:
+                return self.reply(503, {"status": "unavailable"})
+            self.reply(200, {"status": "ready"})
 
         def do_POST(self):
             with engine.ops.parent(self.headers.get("traceparent")):
@@ -66,4 +80,4 @@ def server(engine):
             except Exception:
                 return self.reply(503, {})
             self.reply(503 if result["status"] == "error" else 200, result)
-    return HTTPServer((cfg["host"], cfg["port"]), Handler)
+    return ThreadingHTTPServer((cfg["host"], cfg["port"]), Handler)

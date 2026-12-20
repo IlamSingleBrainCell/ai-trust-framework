@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: ai-trust
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/IlamSingleBrainCell/ai-trust-framework.git
+  destinations:
+    - namespace: ai-trust-staging
+      server: https://kubernetes.default.svc
+  namespaceResourceWhitelist:
+    - {group: "", kind: ConfigMap}
+    - {group: "", kind: Service}
+    - {group: apps, kind: Deployment}
+    - {group: autoscaling, kind: HorizontalPodAutoscaler}

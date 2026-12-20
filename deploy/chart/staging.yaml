@@ -1,0 +1,5 @@
+environment: staging
+tenant: staging
+existingSecret: ai-trust-staging
+autoscaling:
+  enabled: true
