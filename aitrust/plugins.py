@@ -70,3 +70,35 @@ class Registry:
             if name not in self.adapters[area]:
                 raise ValueError(f"unknown {area} adapter: {name}")
         return selected, {area: self.adapters[area][key] for area, key in selected.items()}
+
+
+class Catalog:
+    """Declarative presets for adapters already registered by the host."""
+    def __init__(self, registry, manifest):
+        from .knowledge import identifier
+        self.entries = {}
+        self.selected = manifest["selected"]
+        for item in manifest["plugins"]:
+            name = identifier(item["id"])
+            if name in self.entries or set(item) != {"id","description","adapters"}:
+                raise ValueError("duplicate plugin or unknown field")
+            if not isinstance(item["description"], str) or not item["description"].strip():
+                raise ValueError("missing plugin description")
+            if not isinstance(item["adapters"],dict) or not item["adapters"]:
+                raise ValueError("expected adapters")
+            for area, adapter in item["adapters"].items():
+                if area not in ("experience","retrieval") or adapter not in registry.adapters[area]:
+                    raise ValueError("unregistered presentation or retrieval adapter")
+            self.entries[name] = item
+        if self.selected not in self.entries:
+            raise ValueError("select an installed plugin")
+
+    def configure(self, cfg, name=None):
+        from copy import deepcopy
+        selected = deepcopy(cfg)
+        for area, adapter in self.entries[name or self.selected]["adapters"].items():
+            if area == "retrieval":
+                selected["retrieval"]["provider"] = adapter
+            else:
+                selected["modules"][area] = adapter
+        return selected
