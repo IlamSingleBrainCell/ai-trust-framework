@@ -4,6 +4,7 @@ import time
 import uuid
 from threading import RLock
 from .plugins import Registry
+from .security import Security
 from .knowledge import Index, identifier
 from .modules.data import validate
 from .modules.gateway.managed import Unavailable, usage
@@ -14,6 +15,7 @@ class Engine:
     """One application instance owns a request budget and a metadata-only audit sink."""
     def __init__(self, cfg, registry=None):
         self.cfg = cfg
+        self.security = Security(self)
         self.reg = registry or Registry()
         self.selected, self.adapters = self.reg.bind(cfg)
         self.model = self.selected["models"]
@@ -67,7 +69,14 @@ class Engine:
             self.route = []
             self.attempts = []
             try:
-                result = self._execute(question, tool, session)
+                if self.cfg["security"]["enabled"]:
+                    if not self.adapters["security"](question, self.cfg["policy"], "input"):
+                        result = {"status": "blocked", "reason": "input_policy"}
+                    else:
+                        question = self.security.clean(question)
+                        result = self._execute(question, tool, session)
+                else:
+                    result = self._execute(question, tool, session)
             except Exception:
                 result = {"status": "error", "reason": "adapter_failure"}
             result["trace"] = uuid.uuid4().hex
@@ -100,6 +109,11 @@ class Engine:
             return {"status": "blocked", "reason": "tool_policy"}
 
         def respond(docs):
+            if self.cfg["security"]["enabled"]:
+                docs = [{k: self.security.clean(v) if k in ("text", "source", "id", "record") else v
+                         for k, v in doc.items()} for doc in docs]
+                if any(not a["security"](doc["text"], p, "output") for doc in docs):
+                    return {"status": "blocked", "reason": "context_policy"}
             if not docs and p["require_sources"]:
                 return {"status": "abstain", "reason": "no_sources"}
 
@@ -150,6 +164,9 @@ class Engine:
                     return {"status": "abstain", "reason": "insufficient_evidence"}
             if not a["security"](answer, p, "output"):
                 return {"status": "blocked", "reason": "output_policy"}
+            answer = self.security.clean(answer)
+            if not a["security"](answer, p, "output"):
+                return {"status": "blocked", "reason": "output_policy"}
             result = a["experience"](answer, docs)
             if self.index:
                 result["references"] = [{k: d[k] for k in ("id", "record", "chunk", "source", "version")}
@@ -164,7 +181,7 @@ class Engine:
                                           query.casefold().strip()):
                     previous = prior[-1][0]
                     if a["security"](previous, p, "input"):
-                        return self.retrieve(previous)
+                        return self.retrieve(self.security.clean(previous))
             return current
 
         return a["orchestration"](question, retrieve, respond)

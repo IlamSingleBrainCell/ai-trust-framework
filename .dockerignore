@@ -20,3 +20,4 @@
 !config/agents.toml
 !workflows/
 !workflows/support.toml
+!aitrust/security/**

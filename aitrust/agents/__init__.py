@@ -55,7 +55,7 @@ class Workflow:
         self.steps = self.plan["steps"]
         self.connectors = self.plan.get("connectors", {})
         self.tenant = identifier(engine.cfg["knowledge"]["tenant"])
-        self.journal = Journal(self.cfg["journal"], self.tenant)
+        self.journal = Journal(self.cfg["journal"], self.tenant, engine.security.cipher)
 
     def fingerprint(self):
         return profile(self.engine)["fingerprint"]
@@ -65,6 +65,9 @@ class Workflow:
 
     def start(self, question, actor):
         identifier(actor)
+        if not self.allowed(question, "input"):
+            return {"status": "blocked", "reason": "input_policy"}
+        question = self.engine.security.clean(question)
         if not self.allowed(question, "input"):
             return {"status": "blocked", "reason": "input_policy"}
         state = {"workflow": self.plan["name"], "id": uuid.uuid4().hex, "revision": 0, "cursor": 0, "actor": actor,
@@ -125,6 +128,14 @@ class Workflow:
         return dict(details, id=digest(details))
 
     def finish(self, state, step, output, actor):
+        if not self.allowed(output, "output"):
+            self.journal.save(state, "blocked", step["id"], actor)
+            return
+        try:
+            output = self.engine.security.clean(output)
+        except ValueError:
+            self.journal.save(state, "error", step["id"], actor)
+            return
         if not self.allowed(output, "output"):
             self.journal.save(state, "blocked", step["id"], actor)
             return

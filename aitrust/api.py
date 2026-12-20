@@ -1,3 +1,4 @@
+from .security import Forbidden, Unauthorized, Unavailable
 import hmac
 import json
 import os
@@ -7,7 +8,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 def server(engine):
     cfg = engine.cfg["server"]
     token = os.environ.get(cfg["token_env"], "")
-    if not token.isascii() or len(token.strip()) < 24:
+    secure = engine.cfg["security"]["enabled"]
+    routes = {"/v1/ask": "ask"}
+    if secure and engine.cfg["workflow"]["plan"]:
+        for action in ("start", "status", "approve", "reject"):
+            routes["/v1/workflow/" + action] = action
+    if not secure and (not token.isascii() or len(token.strip()) < 24):
         raise ValueError("set a strong API token of at least 24 ASCII characters")
     class Handler(BaseHTTPRequestHandler):
         timeout = 10
@@ -24,22 +30,36 @@ def server(engine):
             self.wfile.write(body)
 
         def do_POST(self):
-            if self.path != "/v1/ask":
+            if self.path not in routes:
                 return self.reply(404, {})
             auth = self.headers.get("Authorization", "")
-            if not hmac.compare_digest(auth.encode(), ("Bearer " + token).encode()):
+            if not secure and not hmac.compare_digest(auth.encode(), ("Bearer " + token).encode()):
                 return self.reply(401, {})
             try:
                 n = int(self.headers.get("Content-Length", "0"))
                 if not 0 < n <= 16384:
                     return self.reply(413, {})
                 body = json.loads(self.rfile.read(n))
-                if not isinstance(body, dict) or set(body) - {"question", "tool"}:
+                if not isinstance(body, dict):
                     return self.reply(400, {})
-                result = engine.run(body["question"], body.get("tool"))
+                if secure:
+                    bearer = auth[7:] if auth.startswith("Bearer ") else ""
+                    result = engine.security.request(bearer, routes[self.path], body)
+                elif set(body) - {"question", "tool"}:
+                    return self.reply(400, {})
+                else:
+                    result = engine.run(body["question"], body.get("tool"))
+            except Unauthorized:
+                return self.reply(401, {})
+            except Forbidden:
+                return self.reply(403, {})
+            except Unavailable:
+                return self.reply(503, {})
             except (ValueError, KeyError, TypeError):
                 return self.reply(400, {})
             except OSError:
+                return self.reply(503, {})
+            except Exception:
                 return self.reply(503, {})
             self.reply(503 if result["status"] == "error" else 200, result)
     return HTTPServer((cfg["host"], cfg["port"]), Handler)
