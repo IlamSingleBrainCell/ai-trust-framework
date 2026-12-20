@@ -30,6 +30,10 @@ def server(engine):
             self.wfile.write(body)
 
         def do_POST(self):
+            with engine.ops.parent(self.headers.get("traceparent")):
+                self.post()
+
+        def post(self):
             if self.path not in routes:
                 return self.reply(404, {})
             auth = self.headers.get("Authorization", "")

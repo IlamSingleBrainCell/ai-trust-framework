@@ -1,0 +1,9 @@
+[telemetry]
+enabled = true
+metrics = true
+metrics_port = 9464
+# otlp_url = "http://127.0.0.1:4318/v1/traces"
+# langfuse = true
+# webhook = true
+# Enable only with managed routes priced in USD per million tokens.
+# daily_budget_usd = "5.00"

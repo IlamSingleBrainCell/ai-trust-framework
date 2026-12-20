@@ -5,6 +5,8 @@ import uuid
 from threading import RLock
 from .plugins import Registry
 from .security import Security
+from .operations import Operations
+from .operations.budget import SpendLimit
 from .knowledge import Index, identifier
 from .modules.data import validate
 from .modules.gateway.managed import Unavailable, usage
@@ -28,6 +30,7 @@ class Engine:
         self.router = self.adapters["gateway"](cfg["routing"]) if managed else None
         if not managed and cfg.get("routing", {}).get("routes"):
             raise ValueError("routes require the managed gateway")
+        self.ops = Operations(self)
         self.requests = self.remote_calls = 0
         self.lock = RLock()
         self.index = Index(self) if self.retrieval == "indexed" else None
@@ -63,7 +66,7 @@ class Engine:
             identifier(session)
             if not self.memory:
                 raise ValueError("enable memory before using sessions")
-        with self.lock:
+        with self.lock, self.ops.span("aitrust.request") as span:
             start = time.monotonic()
             self.requests += 1
             self.route = []
@@ -90,6 +93,7 @@ class Engine:
             if self.router:
                 event["attempts"] = self.attempts
                 result["attempts"] = self.attempts
+            self.ops.observe(event, result, question, span)
             self.adapters["storage"](self.cfg["operations"]["audit"], event)
             if session and result["status"] == "ok" and tool is None:
                 try:
@@ -122,6 +126,8 @@ class Engine:
                 if not a["finops"]("remote_calls", self.remote_calls, ops):
                     raise BudgetExceeded
                 credential(route)
+                budget = self.ops.budget
+                reservation = budget.reserve(route, question, docs) if budget else None
                 self.remote_calls += 1
                 self.route.append(name)
                 entry = {"route": name, "provider": route["provider"],
@@ -133,9 +139,25 @@ class Engine:
 
                 settings = dict(self.cfg["model"], route=route, record_usage=record,
                                 max_tokens=self.router.cfg["max_tokens"])
-                value = a["serving"](a["models"], question, docs, settings)
-                entry["status"] = "received"
-                return value
+                started = time.monotonic()
+                with self.ops.span("aitrust.generation") as generation:
+                    try:
+                        value = a["serving"](a["models"], question, docs, settings)
+                        entry["status"] = "received"
+                        return value
+                    finally:
+                        if budget:
+                            budget.settle(reservation, entry["estimated_usd"])
+                        if self.ops.cfg["enabled"]:
+                            entry["duration_ms"] = round((time.monotonic() - started)*1000)
+                        if generation is not None:
+                            generation.set_attributes({"langfuse.observation.type": "generation",
+                                                       "gen_ai.request.model": route["name"],
+                                                       "aitrust.route": name, "aitrust.provider": route["provider"],
+                                                       "aitrust.status": entry["status"]})
+                            if entry["input_tokens"] is not None:
+                                generation.set_attributes({"gen_ai.usage.input_tokens": entry["input_tokens"],
+                                                           "gen_ai.usage.output_tokens": entry["output_tokens"]})
 
             def call(name):
                 if name not in (self.model, "extractive"):
@@ -158,6 +180,8 @@ class Engine:
                         answer = a["gateway"](call, self.model)
                 except Unavailable:
                     return {"status": "error", "reason": "gateway_unavailable"}
+                except SpendLimit:
+                    return {"status": "blocked", "reason": "spend_limit"}
                 except BudgetExceeded:
                     return {"status": "blocked", "reason": "model_budget"}
                 if not a["validation"](answer, docs):

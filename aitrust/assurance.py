@@ -36,6 +36,8 @@ def profile(engine, mapping="trust/modules.json", catalog="trust/controls.json")
             or {key for keys in controls.values() for key in keys} != {row["id"] for row in rows}):
         raise ValueError("invalid module control mapping")
     cfg = {k: dict(v) for k, v in engine.cfg.items()}
+    if not cfg.get("telemetry", {}).get("enabled"):
+        cfg.pop("telemetry", None)
     if not cfg.get("security", {}).get("enabled"):
         cfg.pop("security", None)  # Preserve compatibility with V1.3 pending approvals.
     cfg["retrieval"]["source"] = hashlib.sha256(cfg["retrieval"]["source"].read_bytes()).hexdigest()
