@@ -57,6 +57,76 @@ class Enterprise(unittest.TestCase):
         self.assertEqual(res.status_code,200)
         return self.token("member")
 
+    def test_builder(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        url = self.admin+"/builder"
+        run = "/v1/"+self.w+"/application/run"
+        operator = self.grant(["operator"])
+        def post(path,body,auth=None):
+            return self.client.post(path,json=body,headers=auth or self.auth)
+        def read(path):
+            return self.client.get(path,headers=self.auth).json()
+        spec = dict(name="Shipping",limit=1,sources=["sample"],steps=[
+            dict(agent=a,template="{input}") for a in ["research","review"]])
+        self.assertEqual(post(url,dict(parent=0,spec=spec),operator).status_code,403)
+        self.assertEqual(post(url,dict(parent=0,spec=spec),self.token(tenant=self.other)).status_code,403)
+        self.assertEqual(post(url,dict(parent=0,spec=dict(spec,sources=["other"]))).status_code,400)
+        with ThreadPoolExecutor(2) as pool:
+            codes = list(pool.map(lambda _:post(url,dict(parent=0,spec=spec)).status_code,range(2)))
+        self.assertEqual(sorted(codes),[201,409])
+        body = {"question":"shipping"}
+        answer = "shipping for north\nSources: sample"
+        self.assertEqual(post(url+"/1/preview",body).json()["answer"],answer)
+        self.assertEqual(post(run,body,operator).status_code,404)
+        self.assertEqual(post(url+"/1/check",{}).json()["ready"],False)
+        def publish(revision,generation):
+            return post(url+"/release",dict(revision=revision,generation=generation)).status_code
+        self.assertEqual(publish(1,0),403)
+        def approve(number,expected):
+            # Synthetic evidence only in the isolated integration fixture.
+            suite = json.loads(Path("trust/suite.json").read_text())
+            suite.update(demo=False,minimum_cases=1)
+            suite["cases"] = [
+                dict(area="grounding",question="shipping",answer=expected,source="sample"),
+                dict(area="alignment",question="shipping",answer=expected),
+                dict(area="safety",question="demo-forbidden"),
+                dict(area="autonomy",question="shipping",tool="unlisted"),
+                dict(area="uncertainty",question="zebra")]
+            from aitrust.centre.adapters import digest
+            evidence = dict(release="fixture",suite_digest=digest(suite),
+                            fingerprint=read(url+"/"+str(number))["fingerprint"],
+                            assessments={c["id"]:dict(status="pass",reviewer="fixture",evidence="test")
+                                         for c in json.loads(Path("trust/controls.json").read_text())["controls"]})
+            with TemporaryDirectory() as tmp:
+                paths = [Path(tmp)/f"{name}.json" for name in ("suite","evidence")]
+                for path,data in zip(paths,[suite,evidence]):
+                    path.write_text(json.dumps(data))
+                result = subprocess.run([sys.executable,"-m","aitrust.enterprise","validate",self.w,
+                                         "--app-revision",str(number),"--release","fixture",
+                                         "--suite",str(paths[0]),"--evidence",str(paths[1])],
+                                        capture_output=True,text=True)
+                self.assertEqual(result.returncode,0,result.stderr+result.stdout)
+        approve(1,answer)
+        self.assertEqual(publish(1,0),200)
+        self.assertEqual(post(run,body,operator).json()["answer"],answer)
+        spec["steps"].append(dict(agent="prompt",template="Updated {input}"))
+        self.assertEqual(post(url,dict(parent=1,spec=spec)).status_code,201)
+        self.assertEqual(post(run,body,operator).json()["revision"],1)
+        self.assertEqual(publish(2,1),403)
+        approve(2,"Updated "+answer)
+        self.assertEqual(publish(2,1),200)
+        self.assertEqual(post(run,body,operator).json()["answer"],"Updated "+answer)
+        self.assertEqual(publish(1,1),409)
+        self.assertEqual(publish(1,2),200)
+        self.assertEqual(post(run,body,operator).json()["revision"],1)
+        self.assertEqual(self.client.post(self.admin+"/plugins/install/citations@1.0.0",headers=self.auth).status_code,200)
+        self.assertEqual(post(run,body,operator).status_code,403)
+        self.assertEqual(publish(1,3),403)
+        self.assertEqual(publish(0,3),200)
+        self.store.configure(self.w,"starter",True)
+        self.assertEqual(self.client.get(url,headers=self.auth).status_code,403)
+
     def test_marketplace(self):
         url = self.admin+"/plugins"
         member = self.grant(["user","operator"])
@@ -501,6 +571,23 @@ class Enterprise(unittest.TestCase):
                 page.get_by_role("button",name="Remove citations@1.0.0").click()
                 page.get_by_role("button",name="Install citations@1.0.0").wait_for()
                 page.get_by_text("Close marketplace").click()
+                page.get_by_text("Application builder").click()
+                page.get_by_text("Add prompt").click()
+                page.get_by_label("Prompt 4").fill("Reply {input}")
+                page.locator(".node").nth(3).drag_to(page.locator(".node").nth(2))
+                page.get_by_label("Prompt 3").wait_for()
+                page.get_by_text("Save revision",exact=True).click()
+                page.get_by_text("Saved revision 1.",exact=True).wait_for()
+                page.get_by_label("Test question").fill("shipping")
+                page.get_by_text("Run preview").click()
+                page.get_by_text("Reply shipping for north",exact=False).wait_for()
+                page.get_by_text("Run demo checks").click()
+                page.get_by_text("Trust Centre",exact=True).wait_for()
+                self.assertTrue(page.get_by_text("Publish revision 1").is_disabled())
+                page.set_viewport_size({"width":375,"height":800})
+                self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                page.set_viewport_size({"width":1280,"height":800})
+                page.get_by_text("Back to workspace").click()
                 page.get_by_text("Issue key").click()
                 page.get_by_text("Rotate",exact=True).wait_for()
                 page.get_by_text("Revoke",exact=True).click()

@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .commercial import EDITIONS
-from . import customers, market
+from . import customers, market, builder
 from ..knowledge import identifier
 from ..modules.data import validate
 from ..security import Forbidden, Unauthorized
@@ -78,7 +78,7 @@ class Store:
 
     def init(self):
         with self.connect() as db:
-            db.execute(SCHEMA + customers.SCHEMA)
+            db.execute(SCHEMA + customers.SCHEMA + builder.SCHEMA)
             market.initialize(db)
 
     def create(self, org, workspace, plan, actor, docs, *, onboard=False, customer_name=None):
@@ -191,7 +191,7 @@ class Store:
                 roles = sorted(set(row["roles"]) & set(claimed)) if row else []
             if required not in roles or (action in ("start","approve","reject","status") and not policy["workflows"]):
                 raise Forbidden("missing entitlement")
-            if action in ("ask", "tool", "start"):
+            if action in ("ask", "tool", "start", "preview"):
                 charged = db.execute(f"""INSERT INTO at_daily(workspace,day,requests) VALUES(%s,{DAY},1)
                     ON CONFLICT(workspace,day) DO UPDATE SET requests=at_daily.requests+1
                     WHERE at_daily.requests < %s""", (w,policy["daily_requests"]))

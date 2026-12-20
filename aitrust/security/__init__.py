@@ -7,7 +7,7 @@ import uuid
 
 from .services import Unavailable, checkpoint_key, exchange, redact, validate_url
 
-ROLES = {"ask": "user", "tool": "operator", "start": "operator",
+ROLES = {"preview":"admin", "ask": "user", "tool": "operator", "start": "operator",
          "approve": "reviewer", "reject": "reviewer", "status": "reviewer"}
 
 
@@ -74,7 +74,9 @@ class Security:
     def request(self, token, action, body):
         return self._request(lambda: self.identity(token), action, body)
 
-    def _request(self, identify, action, body):
+    def _request(self, identify, action, body, *, handler=None):
+        if action == 'preview' and handler is None:
+            raise Forbidden('preview requires builder')
         if not self.cfg["enabled"] or action not in ROLES or action == "tool":
             raise Forbidden("unsupported operation")
         if action == "ask" and body.get("tool") is not None:
@@ -93,7 +95,7 @@ class Security:
                 if not isinstance(decision, dict) or decision.get("result") is not True:
                     raise Forbidden("policy denied")
             self.record(trace, actor, action, "authorized")
-            result = self.dispatch(action, actor, body)
+            result = self.dispatch(action, actor, body) if handler is None else handler(body["question"])
         except (Unauthorized, Forbidden):
             self.record(trace, actor, action, "denied")
             raise

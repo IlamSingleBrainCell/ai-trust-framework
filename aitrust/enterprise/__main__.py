@@ -37,6 +37,7 @@ def main():
     plan.add_argument("--suspend", action="store_true")
     check = commands.add_parser("validate")
     check.add_argument("workspace")
+    check.add_argument("--app-revision",type=int)
     check.add_argument("--release", required=True)
     check.add_argument("--suite", type=Path, required=True)
     check.add_argument("--evidence", type=Path)
@@ -91,6 +92,11 @@ def main():
         with db.connect() as conn:
             policy = db.policy(args.workspace,conn)
         engine = Runtime(cfg,db).engine(policy)
+        if args.app_revision is not None:
+            from .builder import entitled, revision
+            entitled(policy)
+            with db.connect() as conn:
+                engine = revision(conn,engine,args.app_revision)
         evidence = json.loads(args.evidence.read_text()) if args.evidence else None
         result = validate(engine,json.loads(args.suite.read_text()),args.release,evidence,args.suite.parent)
         with db.connect() as conn:
