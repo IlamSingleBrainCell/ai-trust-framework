@@ -1,6 +1,12 @@
-# AI Trust Framework 1.6
+# AI Trust Framework 1.7
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 1.7 infrastructure and delivery
+
+[Deployment and rollback](docs/deployment.md) · [Helm chart](deploy/chart) · [Terraform](deploy/terraform) · [Argo CD](deploy/argocd)
+
+Build locally with Docker Compose or deploy a reviewed image digest to an existing Kubernetes cluster. CI exercises image checks and rollback in a disposable cluster. Registry publication is a separate manual workflow.
 
 ## Version 1.6 operations and AI FinOps
 

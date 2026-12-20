@@ -23,9 +23,10 @@ jobs:
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_version: 1.10.5
-      - run: terraform -chdir=deploy/terraform fmt -check -diff
+      - run: terraform -chdir=deploy/terraform fmt -recursive -check -diff
       - run: terraform -chdir=deploy/terraform init -backend=false -input=false
       - run: terraform -chdir=deploy/terraform validate
+      - run: terraform -chdir=deploy/terraform test
 
   image:
     runs-on: ubuntu-latest
