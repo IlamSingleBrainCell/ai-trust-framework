@@ -25,7 +25,9 @@ class Journal:
                              (self.tenant, run_id)).fetchone()
         if not row:
             raise ValueError("unknown workflow run")
-        data, revision = row
+        return self.decode(run_id, *row)
+
+    def decode(self, run_id, data, revision):
         if self.cipher:
             try:
                 data = self.cipher.decrypt(data[:12], data[12:], self.binding(run_id, revision))
@@ -36,14 +38,18 @@ class Journal:
     def binding(self, run_id, revision):
         return json.dumps(["aitrust-v1", self.tenant, run_id, revision]).encode()
 
-    def save(self, state, status, step, actor):
-        previous = state["revision"]
-        state.update(status=status, revision=previous+1)
+    def encode(self, state):
         data = json.dumps(state, allow_nan=False)
         if self.cipher:
             nonce = os.urandom(12)
             data = nonce + self.cipher.encrypt(nonce, data.encode(),
-                                                self.binding(state["id"], previous + 1))
+                                                self.binding(state["id"], state["revision"]))
+        return data
+
+    def save(self, state, status, step, actor):
+        previous = state["revision"]
+        state.update(status=status, revision=previous+1)
+        data = self.encode(state)
         with closing(sqlite3.connect(self.path)) as db, db:
             if previous == 0:
                 db.execute("INSERT INTO runs VALUES(?,?,?,?)",

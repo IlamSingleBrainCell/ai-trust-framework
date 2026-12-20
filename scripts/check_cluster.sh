@@ -8,7 +8,7 @@ kubectl create secret generic ai-trust-api --from-literal=AI_API_TOKEN="$token"
 trap 'kubectl get pods; kubectl get events --sort-by=.metadata.creationTimestamp | tail -20; kubectl logs deployment/ai-trust || true' ERR
 digest="sha256:$(printf 'a%.0s' {1..64})"
 helm lint --strict "$chart"
-for profile in staging production; do
+for profile in staging production enterprise; do
   helm template ai-trust "$chart" -f "$chart/$profile.yaml" --set-string image.digest="$digest" \
     --set-string security.issuer=https://identity.example.invalid/ | kubectl apply --dry-run=server -f -
 done

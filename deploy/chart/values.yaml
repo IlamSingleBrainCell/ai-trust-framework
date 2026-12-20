@@ -1,7 +1,8 @@
+enterprise: false
 environment: development
 image:
   repository: ghcr.io/ilamsinglebraincell/ai-trust-framework
-  tag: "1.7.0"
+  tag: "1.8.0"
   digest: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []

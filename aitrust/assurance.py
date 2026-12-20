@@ -40,7 +40,8 @@ def profile(engine, mapping="trust/modules.json", catalog="trust/controls.json")
         cfg.pop("telemetry", None)
     if not cfg.get("security", {}).get("enabled"):
         cfg.pop("security", None)  # Preserve compatibility with V1.3 pending approvals.
-    cfg["retrieval"]["source"] = hashlib.sha256(cfg["retrieval"]["source"].read_bytes()).hexdigest()
+    cfg["retrieval"]["source"] = (cfg.get("enterprise", {}).get("source_digest")
+                                  or hashlib.sha256(cfg["retrieval"]["source"].read_bytes()).hexdigest())
     cfg["operations"]["audit"] = cfg["operations"]["audit"].name
     if "workflow" in cfg:
         cfg["workflow"]["journal"] = cfg["workflow"]["journal"].name

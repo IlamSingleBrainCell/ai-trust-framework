@@ -72,13 +72,16 @@ class Security:
             "action": action, "status": outcome, "event": "security"})
 
     def request(self, token, action, body):
+        return self._request(lambda: self.identity(token), action, body)
+
+    def _request(self, identify, action, body):
         if not self.cfg["enabled"] or action not in ROLES or action == "tool":
             raise Forbidden("unsupported operation")
         if action == "ask" and body.get("tool") is not None:
             action = "tool"
         trace, actor = uuid.uuid4().hex, None
         try:
-            actor, tenant, roles = self.identity(token)
+            actor, tenant, roles = identify()
             if tenant != self.tenant or ROLES[action] not in roles:
                 raise Forbidden("access denied")
             if action == "tool" and body["tool"] not in self.engine.cfg["policy"]["tools"]:

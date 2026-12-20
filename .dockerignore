@@ -24,3 +24,9 @@
 !aitrust/centre/**
 !aitrust/operations/**
 !pyproject.toml
+!aitrust/enterprise/**
+!config/enterprise.toml
+!dashboard/
+!dashboard/package.json
+!dashboard/admin.*
+!dashboard/style.css

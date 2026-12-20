@@ -1,14 +1,22 @@
+FROM node:22-slim AS console
+WORKDIR /ui
+COPY dashboard/package.json ./
+RUN npm install --ignore-scripts --no-audit --omit=dev
+
 FROM python:3.12-slim AS builder
 WORKDIR /build
 COPY pyproject.toml ./
 COPY aitrust/ aitrust/
-RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir ".[security,operations]"
+RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir ".[enterprise,operations]"
 
 FROM python:3.12-slim
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
-COPY config/default.toml config/container.toml config/strict.toml config/ollama.toml config/knowledge.toml config/agents.toml config/
+COPY --from=console /ui/node_modules/react/umd/react.production.min.js dashboard/node_modules/react/umd/
+COPY --from=console /ui/node_modules/react-dom/umd/react-dom.production.min.js dashboard/node_modules/react-dom/umd/
+COPY dashboard/admin.* dashboard/style.css dashboard/
+COPY config/enterprise.toml config/default.toml config/container.toml config/strict.toml config/ollama.toml config/knowledge.toml config/agents.toml config/
 COPY knowledge/sample.json knowledge/evaluation.json knowledge/
 COPY trust/ trust/
 COPY workflows/support.toml workflows/

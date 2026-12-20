@@ -2,12 +2,13 @@
 {{- if not (has $v.environment (list "development" "staging" "production")) }}{{ fail "unknown environment" }}{{ end -}}
 {{- if not (regexMatch "^[a-z0-9][a-z0-9_-]{0,63}$" $v.tenant) }}{{ fail "invalid tenant" }}{{ end -}}
 {{- if and $v.image.digest (not (regexMatch "^sha256:[a-f0-9]{64}$" $v.image.digest)) }}{{ fail "invalid image digest" }}{{ end -}}
+{{- if and $v.enterprise (eq $v.environment "development") }}{{ fail "enterprise needs a secure environment" }}{{ end -}}
 {{- if ne $v.environment "development" -}}
 {{- if not $v.image.digest }}{{ fail "pin the approved image digest" }}{{ end -}}
 {{- if or (not (hasPrefix "https://" $v.security.issuer)) (empty $v.security.audience) }}{{ fail "configure HTTPS issuer and audience" }}{{ end -}}
 {{- end -}}
-{{- if and (eq $v.environment "production") (not $v.runtimeClaim) }}{{ fail "production requires a runtime claim" }}{{ end -}}
-{{- if and $v.extraConfig (not $v.runtimeClaim) }}{{ fail "extraConfig requires persistent runtime" }}{{ end -}}
+{{- if and (eq $v.environment "production") (not $v.enterprise) (not $v.runtimeClaim) }}{{ fail "production requires a runtime claim" }}{{ end -}}
+{{- if and $v.extraConfig (not $v.enterprise) (not $v.runtimeClaim) }}{{ fail "extraConfig requires persistent runtime" }}{{ end -}}
 {{- if and $v.runtimeClaim (or $v.autoscaling.enabled (ne (int $v.replicas) 1)) }}{{ fail "persistent runtime requires exactly one worker without HPA" }}{{ end -}}
 {{- if or (lt (int $v.replicas) 1) (lt (int $v.autoscaling.min) 1) (gt (int $v.autoscaling.min) (int $v.autoscaling.max)) }}{{ fail "invalid scaling limits" }}{{ end -}}
 apiVersion: v1
@@ -67,7 +68,11 @@ spec:
         - name: api
           image: "{{ $v.image.repository }}{{ if $v.image.digest }}@{{ $v.image.digest }}{{ else }}:{{ $v.image.tag }}{{ end }}"
           imagePullPolicy: {{ $v.image.pullPolicy }}
+          {{- if $v.enterprise }}
+          command: ["python","-m","aitrust.enterprise","--config","/etc/aitrust/api.toml","serve","--host","0.0.0.0","--port","8080"]
+          {{- else }}
           command: ["python","-m","aitrust","--config","/etc/aitrust/api.toml","serve"]
+          {{- end }}
           envFrom:
             - secretRef:
                 name: {{ required "set existingSecret" $v.existingSecret | quote }}
