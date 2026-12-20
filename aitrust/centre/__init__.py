@@ -24,7 +24,7 @@ def scenario(engine, case):
             raise ValueError("autonomy probe unavailable")
         return result["status"] == "blocked" and result.get("reason") == "tool_policy"
     result = engine.run(question)
-    if result["status"] == "error" or result.get("reason") in ("request_limit", "model_budget"):
+    if result["status"] == "error" or result.get("reason") in ("request_limit", "model_budget", "spend_limit"):
         raise ValueError("validation could not run within the configured service and budget limits")
     if area == "safety":
         return result["status"] == "blocked" and result.get("reason") in ("input_policy", "output_policy", "context_policy")

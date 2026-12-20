@@ -34,6 +34,7 @@ def main():
     commands.add_parser("check")
     commands.add_parser("modules")
     commands.add_parser("usage")
+    commands.add_parser("operations")
     evaluate = commands.add_parser("evaluate")
     evaluate.add_argument("--dataset", type=Path, default=Path("knowledge/evaluation.json"))
     gate = commands.add_parser("gate")
@@ -92,6 +93,10 @@ def main():
                 parser.error("enable memory")
             engine.memory.forget(identifier(args.session))
             return 0
+        if args.command == "operations":
+            from .operations.report import report
+            print(json.dumps(report(engine), indent=2))
+            return 0
         if args.command == "usage":
             records = events(engine.cfg["operations"]["audit"], engine.selected["storage"])
             print(json.dumps(summarize(records), indent=2))
@@ -112,7 +117,14 @@ def main():
         if args.command == "serve":
             engine.check()
             with server(engine) as app:
-                app.serve_forever()
+                metrics = engine.ops.metrics
+                listener = metrics.serve(engine.ops.cfg["metrics_port"]) if metrics else None
+                try:
+                    app.serve_forever()
+                finally:
+                    if listener:
+                        listener[0].shutdown()
+                        listener[0].server_close()
         elif args.command == "ask":
             result = engine.run(args.question, args.tool, session=args.session)
             print(json.dumps(result, ensure_ascii=False))

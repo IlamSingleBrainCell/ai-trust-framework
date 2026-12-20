@@ -94,3 +94,17 @@ vault_token_env = "VAULT_TOKEN"
 opa_url = ""
 presidio_url = ""
 timeout_seconds = 5
+
+[telemetry]
+enabled = false
+metrics = false
+metrics_port = 9464
+otlp_url = ""
+langfuse = false
+capture_content = false
+webhook = false
+cooldown_seconds = 300
+slow_ms = 5000
+window = 30
+sigma = 3
+daily_budget_usd = ""
