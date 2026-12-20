@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-trust-framework"
-version = "1.4.0"
+version = "1.5.0"
 requires-python = ">=3.11"
 dependencies = []
 description = "Configurable AI product integration and release assurance starter"
@@ -16,6 +16,8 @@ aitrust = "aitrust.__main__:main"
 include = ["aitrust*"]
 
 [project.optional-dependencies]
+centre = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "scikit-learn>=1.5,<2"]
+monitor = ["langfuse>=3,<5"]
 security = ["PyJWT[crypto]>=2.10.1,<3", "cryptography>=44,<52"]
 agents = ["mcp>=1.26,<2", "langgraph>=1,<2"]
 documents = ["pypdf>=5,<9", "python-docx>=1.1,<2"]

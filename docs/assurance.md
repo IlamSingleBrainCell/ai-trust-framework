@@ -1,5 +1,7 @@
 # AI Trust Centre
 
+For measured validation and the dashboard, see the [V1.5 release workflow](centre.md). The earlier control-only review is still supported.
+
 The local control catalogue adapts the inventory's five pillars. Its gate assignments are proposed project settings. The [NIST AI RMF](https://doi.org/10.6028/NIST.AI.100-1) and [Generative AI Profile](https://doi.org/10.6028/NIST.AI.600-1) are reference materials. The starter provides no certification.
 
 | Function | Suggested evidence |

@@ -12,3 +12,4 @@ knowledge/private/
 *.pem
 *.key
 workflows/local*
+node_modules/

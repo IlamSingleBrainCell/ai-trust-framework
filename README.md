@@ -1,6 +1,12 @@
-# AI Trust Framework 1.4
+# AI Trust Framework 1.5
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 1.5 unified validation and AI Trust Centre
+
+[Quick start and release guide](docs/centre.md) · [Validation suite](trust/suite.json) · [Dashboard](dashboard)
+
+Run `python -m pip install ".[centre]"` and `python -m aitrust validate --release demo --report runtime/demo.json`. The sample intentionally blocks release. Install the UI with `npm install --prefix dashboard --ignore-scripts` and run `python -m aitrust centre runtime/demo.json` to inspect the five scores and six evidence gates.
 
 ## Version 1.4 security and privacy
 

@@ -1,6 +1,7 @@
 {
   "release": "",
   "fingerprint": "",
+  "suite_digest": "",
   "assessments": {
     "TDI-01": {
       "status": "pending",

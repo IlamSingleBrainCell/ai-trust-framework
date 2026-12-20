@@ -39,9 +39,26 @@ def main():
     gate = commands.add_parser("gate")
     gate.add_argument("evidence", type=Path)
     gate.add_argument("--release", required=True)
+    validate = commands.add_parser("validate")
+    validate.add_argument("--suite", type=Path, default=Path("trust/suite.json"))
+    validate.add_argument("--release", required=True)
+    validate.add_argument("--evidence", type=Path)
+    validate.add_argument("--report", type=Path)
+    validate.add_argument("--langfuse-trace")
+    centre = commands.add_parser("centre")
+    centre.add_argument("report", type=Path)
+    centre.add_argument("--port", type=int, default=8090)
     args = parser.parse_args()
     try:
+        if args.command == "centre":
+            import uvicorn
+            from .centre.web import application
+            uvicorn.run(application(args.report), host="127.0.0.1", port=args.port)
+            return 0
         engine = Engine(load(args.config))
+        if args.command == "validate":
+            from .centre import run
+            return run(engine, args)
         security = engine.cfg["security"]
         if security["enabled"] and args.command in ("ask", "workflow"):
             if any(getattr(args, field, None) is not None for field in ("actor", "reviewer", "session")):
