@@ -1,6 +1,6 @@
 # V1.7 deployment and rollback
 
-The [delivery workflow](../.github/workflows/delivery.yml) tests the API image and chart. It never applies changes to your cluster. Use an existing Kubernetes cluster with one release owner per namespace. Choose Helm, Terraform or Argo CD. Keep credentials and evidence out of Git and Terraform state.
+The [delivery workflow](../.github/workflows/delivery.yml) tests the API image and chart. It never applies changes to your cluster. Use an existing Kubernetes cluster with one release owner per namespace. Choose Helm, Terraform or Argo CD. See [enterprise deployment](enterprise.md) for PostgreSQL-backed replicas. Keep credentials and evidence out of Git and Terraform state.
 
 ## Try the image
 
@@ -13,7 +13,7 @@ curl -fsS -H "Authorization: Bearer $AI_API_TOKEN" \
 docker compose down
 ```
 
-The multi-stage image installs the API with security and operations extras. It runs as UID and GID 10001. It includes sample knowledge and the local support plan. Add other reviewed dependencies or data in a derived image when needed. The default application and container configurations are demos. The container does not include the Trust Centre UI or all optional database and agent SDKs.
+The multi-stage image installs the API with enterprise and operations extras. It runs as UID and GID 10001. It includes sample knowledge and the local support plan. Add other reviewed dependencies or data in a derived image when needed. The default application and container configurations are demos. The container does not include the Trust Centre UI or all optional database and agent SDKs.
 
 | Route | Check | Failure behavior |
 | --- | --- | --- |

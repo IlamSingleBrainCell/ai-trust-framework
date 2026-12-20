@@ -3,6 +3,7 @@
   "type": "object",
   "required": ["environment", "image", "existingSecret", "replicas", "autoscaling", "tenant", "security"],
   "properties": {
+    "enterprise": {"type": "boolean"},
     "environment": {"enum": ["development", "staging", "production"]},
     "image": {
       "type": "object",

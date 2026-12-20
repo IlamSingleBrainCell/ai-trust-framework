@@ -1,0 +1,11 @@
+environment: production
+enterprise: true
+existingSecret: ai-trust-enterprise
+autoscaling:
+  enabled: true
+extraConfig: |
+  [workflow]
+  plan = "workflows/support.toml"
+  allowed = ["research", "review", "compose"]
+  [operations]
+  max_requests = 1000000

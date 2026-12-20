@@ -95,6 +95,22 @@ class Enterprise(unittest.TestCase):
             self.assertNotIn(key["secret"],str(logs))
             self.assertNotIn("shipping",str(logs))
 
+    def test_key_isolation_and_downgrade(self):
+        key = self.client.post(self.admin+"/keys/issue",headers=self.auth).json()
+        headers = {"Authorization":"Bearer "+key["secret"]}
+        body = {"question":"shipping"}
+        self.assertEqual(self.client.post("/v1/"+self.other+"/ask",headers=headers,json=body).status_code,401)
+        self.assertEqual(self.client.get(self.admin,headers=headers).status_code,403)
+        self.store.configure(self.w,"starter",True)
+        self.store.configure(self.w,"team",True)
+        self.assertEqual(self.client.post(self.ask,headers=headers,json=body).status_code,401)
+
+    def test_member_removal(self):
+        member = self.grant(["user"])
+        actor = self.app.state.runtime.auth.identity(member["Authorization"][7:])[0]
+        self.assertEqual(self.client.delete(self.admin+"/members/"+actor,headers=self.auth).status_code,200)
+        self.assertEqual(self.client.post(self.ask,headers=member,json={"question":"shipping"}).status_code,403)
+
     def test_plan_changes(self):
         member = self.grant(["operator"])
         self.store.configure(self.w,"starter",True)

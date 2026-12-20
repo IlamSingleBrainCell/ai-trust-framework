@@ -1,6 +1,12 @@
-# AI Trust Framework 1.7
+# AI Trust Framework 1.8
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 1.8 enterprise workspaces
+
+[Administration guide](docs/enterprise.md) · [Enterprise profile](config/enterprise.toml) · [Kubernetes overlay](deploy/chart/enterprise.yaml)
+
+Use the optional FastAPI and React console to manage workspace roles and service keys. PostgreSQL shares plan limits, spending reservations and encrypted workflow checkpoints across workers. The single-tenant entry points remain available.
 
 ## Version 1.7 infrastructure and delivery
 

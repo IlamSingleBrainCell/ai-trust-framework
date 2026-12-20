@@ -88,6 +88,8 @@ class Store:
             if not db.execute("""UPDATE at_spaces SET plan=%s,enabled=%s,version=version+1
                                WHERE workspace=%s""", (plan, enabled, space)).rowcount:
                 raise ValueError("unknown workspace")
+            if not enabled or not self.policy(space, db)["api_keys"]:
+                db.execute("UPDATE at_keys SET revoked=true WHERE workspace=%s", (space,))
             self.log(db, space, "platform", "configured", plan if enabled else "suspended")
 
     @staticmethod
@@ -103,10 +105,19 @@ class Store:
             raise Forbidden("workspace unavailable")
         return row
 
+    def require_admin(self, db, w, actor):
+        # Serialize membership and credential changes with workspace suspension.
+        if not db.execute("SELECT 1 FROM at_spaces WHERE workspace=%s AND enabled FOR UPDATE", (w,)).fetchone():
+            raise Forbidden("workspace unavailable")
+        if not db.execute("""SELECT 1 FROM at_members WHERE workspace=%s AND actor=%s
+                          AND 'admin'=ANY(roles)""", (w,actor)).fetchone():
+            raise Forbidden("membership changed")
+
     def member(self, w, actor, target, roles):
         if target == actor or not set(roles) <= ROLES:
             raise ValueError("invalid roles or self modification")
         with self.connect() as db:
+            self.require_admin(db,w,actor)
             if roles:
                 db.execute("""INSERT INTO at_members VALUES(%s,%s,%s)
                               ON CONFLICT(workspace,actor) DO UPDATE SET roles=EXCLUDED.roles""",
@@ -117,6 +128,7 @@ class Store:
 
     def key(self, w, actor, operation, kid=None):
         with self.connect() as db:
+            self.require_admin(db,w,actor)
             if operation not in ("issue", "rotate", "revoke"):
                 raise ValueError("invalid operation")
             if operation != "revoke" and not self.policy(w, db, True)["api_keys"]:

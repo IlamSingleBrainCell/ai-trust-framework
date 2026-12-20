@@ -23,7 +23,7 @@ function Admin() {
     };
     try {
       if(path) {
-        const result = await get(path,body?'PUT':'POST',body);
+        const result = await get(path,body?'PUT':path.startsWith('/members/')?'DELETE':'POST',body);
         if(result.secret) setSecret(result.secret);
         setMessage('Workspace updated');
       }
@@ -74,7 +74,8 @@ function Admin() {
             h('label',{key:role},h('input',{type:'checkbox',name:'roles',value:role}),role))),
           h('button',null,'Update access')),
         data.members.map(m=>h('div',{key:m.actor,className:'row'},
-          h('code',{title:m.actor},m.actor.slice(0,14)+(m.actor===data.actor?' (you)':'')),h('b',null,m.roles.join(', '))))),
+          h('code',{title:m.actor},m.actor.slice(0,14)+(m.actor===data.actor?' (you)':'')),h('b',null,m.roles.join(', ')),
+          m.actor!==data.actor && button('Remove',()=>setPending({text:'Remove access for '+m.actor.slice(0,14)+'?',path:'/members/'+m.actor}))))),
       h('section',null,h('div',{className:'line'},h('h2',null,'Service keys'),
         button('Issue key',()=>load(session,'/keys/issue'),{disabled:!p.api_keys})),
         h('p',null,p.api_keys?'Keys can only submit questions. Rotation immediately disables the previous key.':'Unavailable on this plan.'),

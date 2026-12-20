@@ -74,6 +74,14 @@ def application(cfg, store=None, root=Path("dashboard")):
         store.member(workspace,identity[0],target,body.roles)
         return {"actor":target}
 
+    @app.delete("/admin/{workspace}/members/{target}")
+    def remove(workspace: str, target: str, request: Request):
+        identity,_ = principal(request,workspace,"members")
+        if len(target) != 64 or any(c not in "0123456789abcdef" for c in target):
+            raise ValueError("invalid member")
+        store.member(workspace,identity[0],target,[])
+        return {"removed":target}
+
     @app.post("/admin/{workspace}/keys/{operation}")
     def keys(workspace: str, operation: str, request: Request, key_id: str | None = None):
         identity,_ = principal(request,workspace,"keys")

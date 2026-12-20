@@ -1,3 +1,4 @@
+enterprise: false
 environment: development
 image:
   repository: ghcr.io/ilamsinglebraincell/ai-trust-framework
