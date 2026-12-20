@@ -14,6 +14,10 @@ def main():
     ask = commands.add_parser("ask")
     ask.add_argument("question")
     ask.add_argument("--tool")
+    ask.add_argument("--session")
+    commands.add_parser("ingest")
+    forget = commands.add_parser("forget")
+    forget.add_argument("session")
     commands.add_parser("serve")
     commands.add_parser("check")
     commands.add_parser("modules")
@@ -26,6 +30,17 @@ def main():
     args = parser.parse_args()
     try:
         engine = Engine(load(args.config))
+        if args.command == "ingest":
+            if not engine.index:
+                parser.error("select indexed retrieval")
+            print(json.dumps(engine.index.build(), indent=2))
+            return 0
+        if args.command == "forget":
+            from .knowledge import identifier
+            if not engine.memory:
+                parser.error("enable memory")
+            engine.memory.forget(identifier(args.session))
+            return 0
         if args.command == "usage":
             records = events(engine.cfg["operations"]["audit"], engine.selected["storage"])
             print(json.dumps(summarize(records), indent=2))
@@ -48,13 +63,13 @@ def main():
             with server(engine) as app:
                 app.serve_forever()
         elif args.command == "ask":
-            result = engine.run(args.question, args.tool)
+            result = engine.run(args.question, args.tool, session=args.session)
             print(json.dumps(result, ensure_ascii=False))
             return 0 if result["status"] == "ok" else 1
         else:
             engine.check()
             print("Configuration and retrieval loaded")
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+    except (ImportError, OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         parser.error(str(exc))
     return 0
 

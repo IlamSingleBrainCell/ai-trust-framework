@@ -13,3 +13,5 @@
 !config/strict.toml
 !aitrust/providers/**
 !config/ollama.toml
+!aitrust/knowledge/**
+!config/knowledge.toml

@@ -52,3 +52,22 @@ cooldown_seconds = 30
 requests_per_minute = 60
 max_tokens = 512
 routes = []
+
+[knowledge]
+tenant = "demo"
+directory = "runtime/knowledge"
+chunker = "words"
+chunk_words = 120
+overlap = 15
+max_age_hours = 720
+embedding = "hash"
+embedding_model = "embeddinggemma"
+embedding_url = "http://127.0.0.1:11434/api/embed"
+dimensions = 384
+backend = "sqlite"
+mode = "hybrid"
+min_score = 0.15
+rerank = true
+memory = "off"
+turns = 4
+ttl_seconds = 3600
