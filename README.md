@@ -1,6 +1,12 @@
-# AI Trust Framework 1.5
+# AI Trust Framework 1.6
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 1.6 operations and AI FinOps
+
+[Operations guide](docs/operations.md) · [Telemetry profile](config/operations.toml) · [Grafana dashboard](monitoring/operations.json)
+
+Run `python -m aitrust operations` for latency, outcomes and estimated managed-provider costs from the audit history. Enable the optional operations profile for live metrics. Configure daily USD reservations, distributed traces, Langfuse and alert webhooks independently.
 
 ## Version 1.5 unified validation and AI Trust Centre
 

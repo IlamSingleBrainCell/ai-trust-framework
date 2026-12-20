@@ -8,6 +8,7 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.trace import StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from requests import Session
 
@@ -55,3 +56,17 @@ class Traces:
 
     def span(self, name):
         return self.tracer.start_as_current_span(name, record_exception=False, set_status_on_exception=False)
+
+    @staticmethod
+    def generation(span, route, entry):
+        span.set_attributes({"langfuse.observation.type": "generation",
+                             "gen_ai.request.model": route["name"],
+                             "aitrust.route": entry["route"], "aitrust.provider": entry["provider"],
+                             "aitrust.status": entry["status"]})
+        if entry["status"] == "error":
+            span.set_status(StatusCode.ERROR)
+        if entry["input_tokens"] is not None:
+            span.set_attributes({"gen_ai.usage.input_tokens": entry["input_tokens"],
+                                 "gen_ai.usage.output_tokens": entry["output_tokens"]})
+        if entry["estimated_usd"] is not None:
+            span.set_attribute("gen_ai.usage.cost", float(entry["estimated_usd"]))

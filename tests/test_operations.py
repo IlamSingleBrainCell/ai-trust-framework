@@ -163,6 +163,31 @@ class Operations(unittest.TestCase):
             server.server_close()
             thread.join()
 
+    def test_secure_content(self):
+        try:
+            from opentelemetry.sdk.trace import TracerProvider
+            from cryptography.hazmat.primitives.asymmetric import rsa
+            from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+            import jwt
+        except ImportError:
+            self.skipTest("install security and operations extras")
+        url, calls = self.receiver(200)
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        pem = key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+        self.telemetry.update(langfuse=True, capture_content=True)
+        self.cfg["security"].update(enabled=True, audience="api", issuer="demo")
+        with patch.dict(os.environ, LANGFUSE_BASE_URL=url, LANGFUSE_PUBLIC_KEY="test",
+                        LANGFUSE_SECRET_KEY="fixture", AITRUST_PUBLIC_KEY=pem.decode()):
+            app = self.engine()
+            app.run("shipping user@example.org")
+            app.run("demo-forbidden")
+            app.ops.traces.provider.shutdown()
+        payload = b"".join(row[2] for row in calls)
+        self.assertIn(b"shipping [REDACTED]", payload)
+        self.assertIn(b"example reply", payload)
+        self.assertNotIn(b"user@example.org", payload)
+        self.assertNotIn(b"demo-forbidden", payload)
+
     def test_trace_export(self):
         try:
             from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest

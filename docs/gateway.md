@@ -45,7 +45,7 @@ The implementation supports plain text and selected usage fields. Model-specific
 
 The modules command shows route IDs, model names and providers. The release fingerprint covers the routing configuration, including operator-supplied prices. Regenerate reviewed evidence after changes. The response and audit log contain attempt metadata. A received response may still be blocked by validation or output policy.
 
-The usage command aggregates managed attempts from the configured JSONL or SQLite store by provider and route ID. Use stable, unique route IDs for separate models. Missing token counts or prices remain unknown. Subtotals exclude unpriced attempts and do not adjust for cache discounts, separate reasoning charges, taxes or provider-specific billing. Verify costs against provider statements. No currency spending cap is enforced.
+The usage command aggregates managed attempts from the configured JSONL or SQLite store by provider and route ID. Use stable, unique route IDs for separate models. Missing token counts or prices remain unknown. Subtotals exclude unpriced attempts and do not adjust for cache discounts, separate reasoning charges, taxes or provider-specific billing. Verify costs against provider statements. For optional daily USD reservations across local workers, see the [operations guide](operations.md).
 
 ## Offline verification
 

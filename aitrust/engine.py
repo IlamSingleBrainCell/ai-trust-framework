@@ -151,13 +151,7 @@ class Engine:
                         if self.ops.cfg["enabled"]:
                             entry["duration_ms"] = round((time.monotonic() - started)*1000)
                         if generation is not None:
-                            generation.set_attributes({"langfuse.observation.type": "generation",
-                                                       "gen_ai.request.model": route["name"],
-                                                       "aitrust.route": name, "aitrust.provider": route["provider"],
-                                                       "aitrust.status": entry["status"]})
-                            if entry["input_tokens"] is not None:
-                                generation.set_attributes({"gen_ai.usage.input_tokens": entry["input_tokens"],
-                                                           "gen_ai.usage.output_tokens": entry["output_tokens"]})
+                            self.ops.traces.generation(generation, route, entry)
 
             def call(name):
                 if name not in (self.model, "extractive"):
