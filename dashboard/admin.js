@@ -80,7 +80,7 @@ function Admin() {
         button('Issue key',()=>load(session,'/keys/issue'),{disabled:!p.api_keys})),
         h('p',null,p.api_keys?'Keys can only submit questions. Rotation immediately disables the previous key.':'Unavailable on this plan.'),
         secret && h('div',{className:'secret'},'Save this key now. It is shown once.',h('code',null,secret),button('Hide',()=>setSecret(''))),
-        data.keys.map(k=>h('div',{key:k.id,className:'row'},h('code',null,k.id), k.revoked?'Revoked':
+        data.keys.map(k=>h('div',{key:k.id,className:'row'},h('code',null,k.id), k.revoked?h('span',{className:'hold'},'Revoked'):
           h('div',null,['rotate','revoke'].map(op=>button(op==='rotate'?'Rotate':'Revoke',
             ()=>setPending({text:op+' key '+k.id+'?',path:'/keys/'+op+'?key_id='+k.id}),
             {key:op,disabled:op==='rotate'&&!p.api_keys}))))))),
