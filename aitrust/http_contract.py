@@ -13,6 +13,15 @@ class Question(BaseModel):
     tool: str | None = None
 
 
+class Answer(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    status: str
+    trace: str
+    answer: str | None = None
+    sources: list[str] | None = None
+    reason: str | None = None
+
+
 def frames(result):
     def frame(event):
         return "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
@@ -33,7 +42,7 @@ def questions(app, invoke, *, authenticated):
         errors.update({401:{"description":"Invalid token"},403:{"description":"Access denied"},
                        429:{"description":"Daily quota exhausted"}})
 
-    @app.post("/v1/{workspace}/ask", dependencies=deps, responses=errors)
+    @app.post("/v1/{workspace}/ask", dependencies=deps, responses=errors, response_model=Answer)
     def ask(workspace: str, body: Question, request: Request):
         """Return the validated answer, sources and request trace."""
         result = invoke(workspace, request, body.model_dump(exclude_none=True))

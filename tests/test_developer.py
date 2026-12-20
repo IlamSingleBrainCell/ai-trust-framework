@@ -31,6 +31,16 @@ class SDK(unittest.TestCase):
             c.decide("r","a",approve=False)
             send.assert_called_once_with("reject",run_id="r",approval_id="a")
 
+    def test_truncated_stream(self):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.headers.get_content_type.return_value = "text/event-stream"
+        response.__iter__.return_value = iter([b'data: {"type":"delta","text":"partial"}'])
+        with patch.object(Client,"_post",return_value=response):
+            with self.assertRaises(EOFError):
+                list(Client("https://example.org","sandbox").stream("test"))
+
     def test_plugins(self):
         manifest = json.loads(Path("config/developer.json").read_text())
         cfg = load()

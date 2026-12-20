@@ -64,21 +64,23 @@ def application(cfg, store=None, root=Path("dashboard")):
             db.execute("SELECT 1 FROM at_spaces LIMIT 1")
         return {"status":"ready"}
 
-    @app.get("/admin/{workspace}")
+    protected = [Depends(HTTPBearer(auto_error=False))]
+
+    @app.get("/admin/{workspace}",dependencies=protected)
     def overview(workspace: str, request: Request):
         identity, policy = principal(request,workspace,"overview")
         result = store.overview(workspace,profile(runtime.engine(policy))["fingerprint"])
         result["actor"] = identity[0]
         return result
 
-    @app.put("/admin/{workspace}/members")
+    @app.put("/admin/{workspace}/members",dependencies=protected)
     def members(workspace: str, request: Request, body: Membership):
         identity,_ = principal(request,workspace,"members")
         target = actor_id(cfg["security"]["issuer"],body.subject)
         store.member(workspace,identity[0],target,body.roles)
         return {"actor":target}
 
-    @app.delete("/admin/{workspace}/members/{target}")
+    @app.delete("/admin/{workspace}/members/{target}",dependencies=protected)
     def remove(workspace: str, target: str, request: Request):
         identity,_ = principal(request,workspace,"members")
         if len(target) != 64 or any(c not in "0123456789abcdef" for c in target):
@@ -86,8 +88,8 @@ def application(cfg, store=None, root=Path("dashboard")):
         store.member(workspace,identity[0],target,[])
         return {"removed":target}
 
-    @app.post("/admin/{workspace}/keys/{operation}")
-    def keys(workspace: str, operation: str, request: Request, key_id: str | None = None):
+    @app.post("/admin/{workspace}/keys/{operation}",dependencies=protected)
+    def keys(workspace: str, operation: Literal["issue","rotate","revoke"], request: Request, key_id: str | None = None):
         identity,_ = principal(request,workspace,"keys")
         return store.key(workspace,identity[0],operation,key_id)
 
@@ -105,7 +107,7 @@ def application(cfg, store=None, root=Path("dashboard")):
 
     questions(app, lambda w, request, body: execute(w,"ask",request,body), authenticated=True)
 
-    @app.post("/v1/{workspace}/{action}", dependencies=[Depends(HTTPBearer(auto_error=False))])
+    @app.post("/v1/{workspace}/{action}", dependencies=protected)
     def workflow(workspace: str, action: Literal["start","approve","reject","status"], request: Request, body: dict):
         """Start with question, inspect with run_id, or decide with run_id and approval_id."""
         result = execute(workspace,action,request,body)
