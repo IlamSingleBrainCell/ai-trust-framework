@@ -47,7 +47,7 @@ def validate(engine, suite, release, evidence=None, base=Path(".")):
     minimum = suite["minimum_cases"]
     if type(minimum) is not int or minimum < 1 or set(suite["thresholds"]) != set(AREAS):
         raise ValueError("set a positive sample minimum and all five thresholds")
-    if set(suite) != {"demo", "minimum_cases", "thresholds", "cases", "calibration", "imports"}:
+    if set(suite) - {"dioptra_job"} != {"demo", "minimum_cases", "thresholds", "cases", "calibration", "imports"}:
         raise ValueError("unexpected suite settings")
     if any(not isinstance(suite[k], list) for k in ("imports", "calibration", "cases")):
         raise ValueError("expected arrays for cases, calibration and imports")
@@ -88,6 +88,17 @@ def validate(engine, suite, release, evidence=None, base=Path(".")):
     evidence = evidence if evidence is not None else {"release": release, "assessments": {}}
     gates = review(engine, evidence, release)
     blocked = [area for area, row in areas.items() if not row["passed"]]
+    if "dioptra_job" in suite:
+        if type(suite["dioptra_job"]) is not int or suite["dioptra_job"] < 1:
+            raise ValueError("expected positive Dioptra job ID")
+        record = evidence.get("dioptra") or {}
+        if (not str(suite["dioptra_job"]).strip()
+                or record.get("job_id") != str(suite["dioptra_job"])
+                or record.get("suite_digest") != suite_id or record.get("fingerprint") != fingerprint
+                or not all(isinstance(record.get(k), str) and len(record[k]) == 64
+                           and all(c in "0123456789abcdef" for c in record[k])
+                           for k in ("job_digest", "parameters_digest"))):
+            blocked.append("Dioptra provenance")
     if suite["demo"]:
         blocked.append("demo data")
     if evidence.get("suite_digest") != suite_id:
@@ -97,6 +108,7 @@ def validate(engine, suite, release, evidence=None, base=Path(".")):
     if not gates["ready"]:
         blocked.append("release review")
     return {"schema": 1, "release": release, "fingerprint": fingerprint, "suite_digest": suite_id,
+            "dioptra_job": suite.get("dioptra_job"),
             "created": datetime.now(timezone.utc).isoformat(), "demo": suite["demo"],
             "areas": areas, "score": math.fsum(row["score"] for row in areas.values()) * 20,
             "brier": brier, "labels": len(suite["calibration"]), "review": gates,
@@ -114,6 +126,9 @@ def run(engine, args):
             out.write(data + "\n")
     print(data)
     if args.langfuse_trace:
+        import os
+        if not all(os.getenv(k, "").strip() for k in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL")):
+            raise ValueError("set Langfuse credentials and base URL before exporting")
         from langfuse import get_client
         from .adapters import publish
         publish(get_client(), report, args.langfuse_trace)

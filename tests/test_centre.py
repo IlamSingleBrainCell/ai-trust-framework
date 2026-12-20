@@ -118,11 +118,16 @@ class Centre(unittest.TestCase):
 
     def test_job_provenance(self):
         client = Mock()
+        self.suite["dioptra_job"] = 15
+        self.evidence["suite_digest"] = digest(self.suite)
+        self.assertEqual(self.evaluate()["blocking"], ["Dioptra provenance"])
         client.get_by_id.return_value = {"id":15}
         client.get_parameters.return_value = {"provider":"private"}
         result = dioptra_record(client, 15, self.suite, self.evidence["fingerprint"])
         self.assertEqual(result["suite_digest"], self.evidence["suite_digest"])
         self.assertNotIn("private", json.dumps(result))
+        self.evidence["dioptra"] = result
+        self.assertTrue(self.evaluate()["ready"])
 
     def test_monitor(self):
         client = Mock()
