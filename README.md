@@ -1,6 +1,14 @@
-# AI Trust Framework 2.1
+# AI Trust Framework 2.2
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 2.2 plugin marketplace
+
+[Marketplace guide](docs/marketplace.md) · [Python SDK](aitrust/marketplace.py) · [Example releases](examples/marketplace)
+
+Workspace admins can install approved models, retrieval presets, citation formats and agent workflows. Operators control publication, withdrawal and subscription eligibility. Installations are pinned to exact versions.
+
+Back up PostgreSQL and run `python -m aitrust.enterprise init` with schema privileges before deploying V2.2. Existing workspaces start with no installed plugins.
 
 ## Version 2.1 customer portal
 

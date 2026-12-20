@@ -57,6 +57,78 @@ class Enterprise(unittest.TestCase):
         self.assertEqual(res.status_code,200)
         return self.token("member")
 
+    def test_marketplace(self):
+        url = self.admin+"/plugins"
+        member = self.grant(["user","operator"])
+        def change(path,headers=None):
+            return self.client.post(url+"/"+path,headers=headers or self.auth)
+        def ask():
+            return self.client.post(self.ask,headers=member,json={"question":"shipping"}).json()
+        self.assertEqual(self.client.get(url,headers=member).status_code,403)
+        ref = "reviewed-answer@1.0.0"
+        self.assertEqual(change("install/"+ref,self.token(tenant=self.other)).status_code,403)
+        self.assertEqual(change("install/"+ref,member).status_code,403)
+        self.assertNotIn("citations",ask())
+        self.assertEqual(change("install/"+ref).status_code,200)
+        overview = self.client.get(self.admin,headers=self.auth).json()["policy"]
+        self.assertIn("citations@1.0.0",overview["plugins"])
+        self.assertEqual(ask()["citations"][0]["id"],"sample")
+        result = self.client.post("/v1/"+self.w+"/start",headers=member,json={"question":"shipping"})
+        self.assertEqual(result.json()["workflow"],"reviewed-answer")
+        self.assertEqual(result.json()["status"],"completed")
+        self.assertEqual(change("install/"+ref).status_code,200)
+        self.assertEqual(change("remove/citations@1.0.0").status_code,400)
+        self.assertEqual(change("install/support-reply@1.0.0").status_code,400)
+        self.assertEqual(self.client.get(self.admin,headers=self.auth).json()["policy"],overview)
+        other = self.client.get("/admin/"+self.other,headers=self.token(tenant=self.other))
+        self.assertNotIn("plugins",other.json()["policy"])
+        self.store.configure(self.w,"starter",True)
+        self.assertNotIn("citations",ask())
+        self.assertEqual(change("install/"+ref).status_code,403)
+        self.assertEqual(change("remove/"+ref).status_code,200)
+        self.assertNotIn("installed",self.client.get(self.admin,headers=self.auth).json()["policy"])
+
+    def test_marketplace_entitlements(self):
+        from pathlib import Path
+        from aitrust.enterprise import market
+        item = json.loads(Path("examples/marketplace/enterprise-review.json").read_text())
+        item["id"] = self.w
+        with self.store.connect() as db:
+            ref = market.publish(db,self.cfg,item)
+        url = self.admin+"/plugins/install/"+ref
+        self.assertEqual(self.client.post(url,headers=self.auth).status_code,403)
+        self.store.configure(self.w,"enterprise",True)
+        self.assertEqual(self.client.post(url,headers=self.auth).status_code,200)
+        def active():
+            return self.client.get(self.admin,headers=self.auth).json()["policy"]["plugins"]
+        self.assertEqual(set(active()),{ref,"similarity@1.0.0","citations@1.0.0"})
+        self.store.configure(self.w,"team",True)
+        self.assertEqual(active(),{})
+
+    def test_release_lifecycle(self):
+        from aitrust.enterprise import market
+        from aitrust.marketplace import plugin
+        url = self.admin+"/plugins/install/"
+        for version in ("1.0.0","1.1.0"):
+            item = plugin(self.w,version,"Example","experience","numbered")
+            with self.store.connect() as db:
+                ref = market.publish(db,self.cfg,item)
+                with self.assertRaises(ValueError):
+                    market.publish(db,self.cfg,item)
+            self.assertEqual(self.client.post(url+ref,headers=self.auth).status_code,200)
+        def policy():
+            return self.client.get(self.admin,headers=self.auth).json()["policy"]
+        self.assertEqual(policy()["installed"],{self.w:ref})
+        with self.store.connect() as db:
+            self.assertIn({"ref":ref,"plan":"team","installations":1},market.usage(db))
+        with self.store.connect() as db:
+            db.execute("UPDATE at_catalog SET enabled=false WHERE ref=%s",(ref,))
+        self.assertEqual(policy()["plugins"],{})
+        self.assertEqual(self.client.post(url+ref,headers=self.auth).status_code,403)
+        with self.store.connect() as db:
+            db.execute("UPDATE at_catalog SET enabled=true WHERE ref=%s",(ref,))
+        self.assertIn(ref,policy()["plugins"])
+
     def test_identity(self):
         self.assertEqual(self.client.get(self.admin).status_code,401)
         self.assertEqual(self.client.get("/admin/"+self.other,headers=self.auth).status_code,403)
@@ -424,6 +496,11 @@ class Enterprise(unittest.TestCase):
                 self.assertEqual(record["number"],"INV-01")
                 self.assertEqual(record["plan"],"enterprise")
                 page.get_by_text("Open workspace").click()
+                page.get_by_text("Browse plugins").click()
+                page.get_by_role("button",name="Install citations@1.0.0").click()
+                page.get_by_role("button",name="Remove citations@1.0.0").click()
+                page.get_by_role("button",name="Install citations@1.0.0").wait_for()
+                page.get_by_text("Close marketplace").click()
                 page.get_by_text("Issue key").click()
                 page.get_by_text("Rotate",exact=True).wait_for()
                 page.get_by_text("Revoke",exact=True).click()

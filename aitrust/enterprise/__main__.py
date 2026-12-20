@@ -17,6 +17,11 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init")
     commands.add_parser("customers")
+    commands.add_parser("catalog")
+    publish = commands.add_parser("publish-plugin")
+    publish.add_argument("manifest",type=Path)
+    for command in ("withdraw-plugin","restore-plugin"):
+        commands.add_parser(command).add_argument("ref")
     notice = commands.add_parser("notify")
     notice.add_argument("workspace")
     notice.add_argument("message")
@@ -47,6 +52,20 @@ def main():
     cfg = load(args.config)
     if args.command == "init":
         db.init()
+    elif args.command in ("catalog","publish-plugin","withdraw-plugin","restore-plugin"):
+        from . import market
+        with db.connect() as conn:
+            if args.command == "catalog":
+                entries, disabled = market.catalog(conn)
+                print(json.dumps({"releases":entries,"withdrawn":sorted(disabled),
+                                  "usage":market.usage(conn)},indent=2))
+            elif args.command == "publish-plugin":
+                if args.manifest.stat().st_size>16384:
+                    parser.error("manifest exceeds 16 KiB")
+                print(market.publish(conn,cfg,json.loads(args.manifest.read_text(encoding="utf-8"))))
+            elif not conn.execute("UPDATE at_catalog SET enabled=%s WHERE ref=%s",
+                                  (args.command=="restore-plugin",args.ref)).rowcount:
+                parser.error("unknown release")
     elif args.command == "customers":
         from .customers import summary
         print(json.dumps(summary(db),default=str,indent=2))
