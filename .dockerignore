@@ -1,0 +1,10 @@
+**
+!aitrust/
+!aitrust/*.py
+!config/
+!config/default.toml
+!config/container.toml
+!knowledge/
+!knowledge/sample.json
+!trust/
+!trust/*.json

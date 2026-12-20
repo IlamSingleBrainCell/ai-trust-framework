@@ -1,0 +1,15 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      AI_API_TOKEN: ${AI_API_TOKEN:?Set AI_API_TOKEN first}
+    volumes:
+      - audit:/app/runtime
+      - ./knowledge/sample.json:/app/knowledge/sample.json:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  audit:

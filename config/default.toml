@@ -1,0 +1,29 @@
+[model]
+provider = "extractive"
+name = "local-demo"
+endpoint = ""
+key_env = "AI_MODEL_KEY"
+timeout_seconds = 15
+
+[retrieval]
+provider = "keyword"
+source = "knowledge/sample.json"
+top_k = 2
+min_matches = 1
+
+[policy]
+max_input_chars = 1200
+max_output_chars = 2000
+blocked_terms = ["demo-forbidden"]
+tools = ["lookup"]
+require_sources = true
+
+[operations]
+audit = "runtime/events.jsonl"
+max_requests = 100
+max_remote_calls = 0
+
+[server]
+host = "127.0.0.1"
+port = 8080
+token_env = "AI_API_TOKEN"

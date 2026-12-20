@@ -1,0 +1,155 @@
+{
+  "release": "",
+  "assessments": {
+    "TDI-01": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "TDI-02": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "TDI-03": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "TDI-04": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "TDI-05": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "TDI-06": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "ABS-01": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "ABS-02": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "ABS-03": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "ABS-04": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "ABS-05": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "ABS-06": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "GCA-01": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "GCA-02": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "GCA-03": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "GCA-04": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "GCA-05": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "GCA-06": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "CA-01": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "CA-02": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "CA-03": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "CA-04": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "CA-05": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "CA-06": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "UER-01": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "UER-02": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "UER-03": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "UER-04": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "UER-05": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    },
+    "UER-06": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    }
+  }
+}

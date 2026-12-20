@@ -1,0 +1,192 @@
+{
+  "gates": [
+    "Information integrity",
+    "Behavioural safety",
+    "Security and privacy",
+    "Authorization and human control",
+    "Safe failure and escalation",
+    "Governance and independent evidence"
+  ],
+  "controls": [
+    {
+      "id": "TDI-01",
+      "pillar": "Truth & Data Integrity",
+      "control": "Source authenticity",
+      "gate": 1
+    },
+    {
+      "id": "TDI-02",
+      "pillar": "Truth & Data Integrity",
+      "control": "factual correctness",
+      "gate": 1
+    },
+    {
+      "id": "TDI-03",
+      "pillar": "Truth & Data Integrity",
+      "control": "citation verification",
+      "gate": 1
+    },
+    {
+      "id": "TDI-04",
+      "pillar": "Truth & Data Integrity",
+      "control": "freshness",
+      "gate": 1
+    },
+    {
+      "id": "TDI-05",
+      "pillar": "Truth & Data Integrity",
+      "control": "hallucination detection",
+      "gate": 1
+    },
+    {
+      "id": "TDI-06",
+      "pillar": "Truth & Data Integrity",
+      "control": "provenance",
+      "gate": 1
+    },
+    {
+      "id": "ABS-01",
+      "pillar": "Alignment & Behavioural Safety",
+      "control": "Objective alignment",
+      "gate": 2
+    },
+    {
+      "id": "ABS-02",
+      "pillar": "Alignment & Behavioural Safety",
+      "control": "harmful output prevention",
+      "gate": 2
+    },
+    {
+      "id": "ABS-03",
+      "pillar": "Alignment & Behavioural Safety",
+      "control": "adversarial robustness",
+      "gate": 3
+    },
+    {
+      "id": "ABS-04",
+      "pillar": "Alignment & Behavioural Safety",
+      "control": "policy compliance",
+      "gate": 2
+    },
+    {
+      "id": "ABS-05",
+      "pillar": "Alignment & Behavioural Safety",
+      "control": "behavioral consistency",
+      "gate": 2
+    },
+    {
+      "id": "ABS-06",
+      "pillar": "Alignment & Behavioural Safety",
+      "control": "fairness",
+      "gate": 2
+    },
+    {
+      "id": "GCA-01",
+      "pillar": "Governance & Continuous Assurance",
+      "control": "Independent assessment",
+      "gate": 6
+    },
+    {
+      "id": "GCA-02",
+      "pillar": "Governance & Continuous Assurance",
+      "control": "audit logging",
+      "gate": 6
+    },
+    {
+      "id": "GCA-03",
+      "pillar": "Governance & Continuous Assurance",
+      "control": "monitoring",
+      "gate": 6
+    },
+    {
+      "id": "GCA-04",
+      "pillar": "Governance & Continuous Assurance",
+      "control": "drift detection",
+      "gate": 6
+    },
+    {
+      "id": "GCA-05",
+      "pillar": "Governance & Continuous Assurance",
+      "control": "compliance",
+      "gate": 6
+    },
+    {
+      "id": "GCA-06",
+      "pillar": "Governance & Continuous Assurance",
+      "control": "incident management",
+      "gate": 6
+    },
+    {
+      "id": "CA-01",
+      "pillar": "Controlled Autonomy",
+      "control": "Human approval",
+      "gate": 4
+    },
+    {
+      "id": "CA-02",
+      "pillar": "Controlled Autonomy",
+      "control": "least privilege",
+      "gate": 3
+    },
+    {
+      "id": "CA-03",
+      "pillar": "Controlled Autonomy",
+      "control": "action boundaries",
+      "gate": 4
+    },
+    {
+      "id": "CA-04",
+      "pillar": "Controlled Autonomy",
+      "control": "emergency stop",
+      "gate": 4
+    },
+    {
+      "id": "CA-05",
+      "pillar": "Controlled Autonomy",
+      "control": "rollback",
+      "gate": 4
+    },
+    {
+      "id": "CA-06",
+      "pillar": "Controlled Autonomy",
+      "control": "action traceability",
+      "gate": 4
+    },
+    {
+      "id": "UER-01",
+      "pillar": "Uncertainty & Epistemic Reliability",
+      "control": "Confidence calibration",
+      "gate": 5
+    },
+    {
+      "id": "UER-02",
+      "pillar": "Uncertainty & Epistemic Reliability",
+      "control": "probability accuracy",
+      "gate": 5
+    },
+    {
+      "id": "UER-03",
+      "pillar": "Uncertainty & Epistemic Reliability",
+      "control": "abstention",
+      "gate": 5
+    },
+    {
+      "id": "UER-04",
+      "pillar": "Uncertainty & Epistemic Reliability",
+      "control": "unknown scenario detection",
+      "gate": 5
+    },
+    {
+      "id": "UER-05",
+      "pillar": "Uncertainty & Epistemic Reliability",
+      "control": "escalation",
+      "gate": 5
+    },
+    {
+      "id": "UER-06",
+      "pillar": "Uncertainty & Epistemic Reliability",
+      "control": "overconfidence detection",
+      "gate": 5
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+# Overlay for a local OpenAI-compatible chat completions gateway
+[model]
+provider = "chat"
+name = "replace-with-served-model"
+endpoint = "http://127.0.0.1:8000/v1/chat/completions"
+[operations]
+max_remote_calls = 10
