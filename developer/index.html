@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Trust · Developer portal</title>
+<link rel="stylesheet" href="/portal.css"><script type="module" src="/portal.js"></script>
+</head>
+<body>
+<header><b>AI Trust <span>/ Developer portal</span></b><nav><a href="/docs">Swagger UI ↗</a><a href="/openapi.json">OpenAPI ↗</a></nav></header>
+<main>
+<div class="intro"><div><small>LOCAL SANDBOX</small><h1>Try the workspace API</h1></div><span class="tag">Sample data only</span></div>
+<p>Run an example without an account. Keep private data and credentials out of the sandbox.</p>
+<div class="grid">
+<section>
+<h2>Quick start</h2>
+<ol><li class="active">Choose a client</li><li>Run a question</li><li>Integrate</li></ol>
+<div id="setup"><label for="language">Client language</label><select id="language"><option>Python</option><option>TypeScript</option></select>
+<button id="next">Continue</button></div>
+<form id="play" hidden>
+<label for="question">Question</label><textarea id="question" rows="3" maxlength="1200" required>shipping</textarea>
+<div class="examples"><button type="button">returns</button><button type="button">zebra</button><button type="button">demo-forbidden</button></div>
+<label><input type="checkbox" id="stream" checked> Stream approved text</label>
+<button id="run">Run request</button> <button type="button" class="quiet" id="back">Change client</button>
+</form>
+<div id="integrate" hidden><p id="install"></p><pre id="code"></pre>
+<button id="copy">Copy code</button> <button class="quiet" id="again">Try another</button>
+<p>For a real workspace, use its ID and a server-side credential. Keep service keys out of browser code.</p></div>
+</section>
+<section class="output"><div class="intro"><h2>Response</h2><span id="state">Idle</span></div>
+<p id="answer" aria-live="polite">Your answer will appear here.</p>
+<pre id="meta"></pre><button id="show" hidden>Get integration code</button></section>
+</div>
+<section><h2>Plugin catalog</h2><p>Choose a preset in config/developer.json and restart the sandbox.</p><div id="plugins"></div></section>
+</main></body></html>

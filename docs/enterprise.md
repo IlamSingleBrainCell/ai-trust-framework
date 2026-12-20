@@ -57,6 +57,8 @@ Each authorized ask, tool or start request consumes one unit before execution, i
 
 ## API and reporting
 
+See the [developer guide](developer.md) for SDKs, streaming and the workspace OpenAPI schema.
+
 Use an Authorization bearer header. A workspace token's tenant must match the route. Clients cannot supply a separate actor or reviewer.
 
 ```sh

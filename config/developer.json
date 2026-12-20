@@ -1,0 +1,7 @@
+{
+  "selected": "citations",
+  "plugins": [
+    {"id":"citations","description":"Include numbered source references","adapters":{"experience":"numbered","retrieval":"keyword"}},
+    {"id":"compact","description":"Use a compact response with similarity ranking","adapters":{"experience":"plain","retrieval":"jaccard"}}
+  ]
+}

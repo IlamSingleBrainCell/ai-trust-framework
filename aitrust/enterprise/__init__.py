@@ -1,5 +1,9 @@
 """Opt-in multi-workspace FastAPI service."""
 from pathlib import Path
+from typing import Literal
+from ..http_contract import questions
+from fastapi import Depends
+from fastapi.security import HTTPBearer
 
 import psycopg
 from fastapi import FastAPI, Request
@@ -22,7 +26,7 @@ class Membership(BaseModel):
 def application(cfg, store=None, root=Path("dashboard")):
     store = store or Store()
     runtime = Runtime(cfg,store)
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="AI Trust Enterprise", version="1.9.0", docs_url=None, redoc_url=None)
     app.state.runtime = runtime
 
     def error(status):
@@ -60,21 +64,23 @@ def application(cfg, store=None, root=Path("dashboard")):
             db.execute("SELECT 1 FROM at_spaces LIMIT 1")
         return {"status":"ready"}
 
-    @app.get("/admin/{workspace}")
+    protected = [Depends(HTTPBearer(auto_error=False))]
+
+    @app.get("/admin/{workspace}",dependencies=protected)
     def overview(workspace: str, request: Request):
         identity, policy = principal(request,workspace,"overview")
         result = store.overview(workspace,profile(runtime.engine(policy))["fingerprint"])
         result["actor"] = identity[0]
         return result
 
-    @app.put("/admin/{workspace}/members")
+    @app.put("/admin/{workspace}/members",dependencies=protected)
     def members(workspace: str, request: Request, body: Membership):
         identity,_ = principal(request,workspace,"members")
         target = actor_id(cfg["security"]["issuer"],body.subject)
         store.member(workspace,identity[0],target,body.roles)
         return {"actor":target}
 
-    @app.delete("/admin/{workspace}/members/{target}")
+    @app.delete("/admin/{workspace}/members/{target}",dependencies=protected)
     def remove(workspace: str, target: str, request: Request):
         identity,_ = principal(request,workspace,"members")
         if len(target) != 64 or any(c not in "0123456789abcdef" for c in target):
@@ -82,13 +88,12 @@ def application(cfg, store=None, root=Path("dashboard")):
         store.member(workspace,identity[0],target,[])
         return {"removed":target}
 
-    @app.post("/admin/{workspace}/keys/{operation}")
-    def keys(workspace: str, operation: str, request: Request, key_id: str | None = None):
+    @app.post("/admin/{workspace}/keys/{operation}",dependencies=protected)
+    def keys(workspace: str, operation: Literal["issue","rotate","revoke"], request: Request, key_id: str | None = None):
         identity,_ = principal(request,workspace,"keys")
         return store.key(workspace,identity[0],operation,key_id)
 
-    @app.post("/v1/{workspace}/{action}")
-    def execute(workspace: str, action: str, request: Request, body: dict):
+    def execute(workspace, action, request, body):
         if action not in ("ask","start","approve","reject","status"):
             raise ValueError("unknown action")
         kind = "tool" if action == "ask" and body.get("tool") is not None else action
@@ -98,6 +103,14 @@ def application(cfg, store=None, root=Path("dashboard")):
         engine = runtime.engine(policy)
         with engine.ops.parent(request.headers.get("traceparent")):
             result = engine.security._request(lambda: identity,action,body)
+        return result
+
+    questions(app, lambda w, request, body: execute(w,"ask",request,body), authenticated=True)
+
+    @app.post("/v1/{workspace}/{action}", dependencies=protected)
+    def workflow(workspace: str, action: Literal["start","approve","reject","status"], request: Request, body: dict):
+        """Start with question, inspect with run_id, or decide with run_id and approval_id."""
+        result = execute(workspace,action,request,body)
         return JSONResponse(result,status_code=503 if result["status"] == "error" else 200)
 
     def asset(path):
@@ -108,5 +121,5 @@ def application(cfg, store=None, root=Path("dashboard")):
     for route,path in {"/":"admin.html","/admin.js":"admin.js","/style.css":"style.css",
                        "/admin.css":"admin.css","/react.js":"node_modules/react/umd/react.production.min.js",
                        "/dom.js":"node_modules/react-dom/umd/react-dom.production.min.js"}.items():
-        app.add_api_route(route,asset(path))
+        app.add_api_route(route,asset(path),include_in_schema=False)
     return app

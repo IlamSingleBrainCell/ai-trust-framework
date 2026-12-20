@@ -76,6 +76,19 @@ class Enterprise(unittest.TestCase):
         self.grant([])
         self.assertEqual(self.client.post(self.ask,headers=member,json=body).status_code,403)
 
+    def test_workspace_stream(self):
+        headers = self.grant(["user"])
+        stream = "/v1/"+self.w+"/stream"
+        response = self.client.post(stream,headers=headers,json={"question":"shipping"})
+        self.assertEqual(response.status_code,200)
+        events = [json.loads(line[6:]) for line in response.text.splitlines() if line]
+        self.assertEqual("".join(e["text"] for e in events[:-1]),"shipping for north")
+        self.assertEqual(events[-1]["type"],"done")
+        self.assertEqual(self.client.post(stream,json={"question":"shipping"}).status_code,401)
+        self.assertEqual(self.client.post("/v1/"+self.other+"/stream",headers=headers,
+                                          json={"question":"shipping"}).status_code,403)
+        self.assertEqual(self.client.get(self.admin,headers=self.auth).json()["usage"]["requests"],1)
+
     def test_keys(self):
         url = self.admin+"/keys/"
         key = self.client.post(url+"issue",headers=self.auth).json()

@@ -15,3 +15,9 @@ updates:
   - package-ecosystem: terraform
     directory: /deploy/terraform
     schedule: {interval: weekly}
+  - package-ecosystem: npm
+    directory: /developer
+    schedule: {interval: weekly}
+  - package-ecosystem: npm
+    directory: /examples/integrations
+    schedule: {interval: weekly}

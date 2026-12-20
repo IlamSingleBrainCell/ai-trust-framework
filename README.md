@@ -1,6 +1,12 @@
-# AI Trust Framework 1.8
+# AI Trust Framework 1.9
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 1.9 developer experience
+
+[Developer guide](docs/developer.md) · [Python SDK](aitrust/client.py) · [TypeScript SDK](sdk/typescript) · [Product templates](examples/integrations)
+
+Install with `python -m pip install ".[developer]"` and `npm install --prefix developer --ignore-scripts`. Run `python -m aitrust.developer` and open [the local portal](http://127.0.0.1:8092/) to try validated streaming and Swagger UI with sample data.
 
 ## Version 1.8 enterprise workspaces
 
