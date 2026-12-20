@@ -8,9 +8,9 @@ Each row links to a Python package. Select the implementation in a TOML overlay.
 | 2 [engineering](../aitrust/modules/engineering) | benchmark | predict, labelled cases, revision → evaluation report | Training and experiment registry |
 | 3 [serving](../aitrust/modules/serving) | in_process | model callable, question, documents, settings → text | Dedicated inference hosting and scaling |
 | 4 [gateway](../aitrust/modules/gateway) | direct, local_fallback, [managed](gateway.md) | call, primary name → text | Cross-worker routing state |
-| 5 [data](../aitrust/modules/data) | json, jsonl | source Path → validated id/text records | Connectors and data lineage |
-| 6 [retrieval](../aitrust/modules/retrieval) | keyword, jaccard | question, retrieval settings including reader → documents | Tenant-aware vector search |
-| 7 [storage](../aitrust/modules/storage) | jsonl, sqlite | audit Path, event → persist metadata | Conversation memory and managed databases |
+| 5 [data](../aitrust/modules/data) | json, jsonl, [documents](knowledge.md) | source Path → validated id/text records | Connectors and data lineage |
+| 6 [retrieval](../aitrust/modules/retrieval) | keyword, jaccard, [indexed](knowledge.md) | question, retrieval settings including reader → documents | Distributed retrieval and quality evaluation |
+| 7 [storage](../aitrust/modules/storage) | jsonl, sqlite | audit Path, event → persist metadata | [Session and vector stores](knowledge.md) are configured separately |
 | 8 [orchestration](../aitrust/modules/orchestration) | standard, grounded | question, retrieve, respond → response dictionary | Durable approval workflows |
 | 9 [tools](../aitrust/modules/tools) | read_only | handler, question, documents → JSON text | Business connectors and independent authorization |
 | 10 [experience](../aitrust/modules/experience) | plain, numbered | text, documents → response dictionary | Web interface and feedback |

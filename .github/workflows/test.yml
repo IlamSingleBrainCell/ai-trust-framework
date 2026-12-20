@@ -23,3 +23,39 @@ jobs:
       - run: python -m aitrust modules
       - run: python -m aitrust --config config/ollama.toml check
       - run: python -m aitrust usage
+      - run: python -m aitrust --config config/knowledge.toml ingest
+      - run: python -m aitrust --config config/knowledge.toml evaluate
+  knowledge-services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: ephemeral-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      AITRUST_SERVICE_TESTS: "1"
+      AITRUST_POSTGRES_DSN: postgresql://postgres:ephemeral-test-only@127.0.0.1:5432/postgres
+      AITRUST_REDIS_URL: redis://127.0.0.1:6379/0
+      ANONYMIZED_TELEMETRY: "False"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[documents,postgres,redis,qdrant,chroma]" reportlab
+      - run: python -m unittest discover -s tests -p test_knowledge.py -v

@@ -38,10 +38,15 @@ def profile(engine, mapping="trust/modules.json", catalog="trust/controls.json")
     cfg = {k: dict(v) for k, v in engine.cfg.items()}
     cfg["retrieval"]["source"] = hashlib.sha256(cfg["retrieval"]["source"].read_bytes()).hexdigest()
     cfg["operations"]["audit"] = cfg["operations"]["audit"].name
-    signature = json.dumps([cfg, controls, rows], sort_keys=True).encode()
+    knowledge = None
+    if "knowledge" in cfg:
+        cfg["knowledge"]["directory"] = cfg["knowledge"]["directory"].name
+    if engine.index:
+        knowledge = engine.index.summary(engine.index.read())
+    signature = json.dumps([cfg, controls, rows, knowledge], sort_keys=True).encode()
     routes = [{"id": item["id"], "provider": item["provider"], "model": item["name"]}
               for item in cfg.get("routing", {}).get("routes", [])]
-    return {"fingerprint": hashlib.sha256(signature).hexdigest(), "routes": routes,
+    return {"fingerprint": hashlib.sha256(signature).hexdigest(), "routes": routes, "knowledge": knowledge,
             "modules": {area: {"adapter": name, "controls": controls[area]}
                         for area, name in engine.selected.items()}}
 

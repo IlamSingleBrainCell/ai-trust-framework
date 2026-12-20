@@ -3,6 +3,11 @@ import os
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 
+from .knowledge import indexed
+from .knowledge.documents import documents
+from .knowledge.embeddings import hashed, ollama
+from .knowledge.stores import STORES
+from .knowledge.memory import MEMORY
 from .providers import generate
 from .modules import MODULES
 from .modules.models import extractive, first
@@ -36,11 +41,15 @@ class Registry:
     """Register trusted Python functions explicitly in the host application."""
     def __init__(self):
         self.models = {"extractive": extractive, "chat": chat, "first": first, "managed": generate}
-        self.retrievers = {"keyword": keyword, "jaccard": jaccard}
+        self.retrievers = {"keyword": keyword, "jaccard": jaccard, "indexed": indexed}
         self.tools = {"lookup": lookup}
 
         self.adapters = {name: dict(module.ADAPTERS) for name, module in MODULES.items()
                          if name not in ("models", "retrieval")}
+        self.embeddings = {"hash": hashed, "ollama": ollama}
+        self.vector_stores = dict(STORES)
+        self.memories = dict(MEMORY)
+        self.adapters["data"]["documents"] = documents
         self.adapters.update(models=self.models, retrieval=self.retrievers)
 
     def register(self, area, name, handler):

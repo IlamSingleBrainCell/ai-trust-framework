@@ -1,0 +1,12 @@
+[modules]
+data = "documents"
+
+[retrieval]
+provider = "indexed"
+source = "knowledge/sample.json"
+
+[knowledge]
+tenant = "demo"
+mode = "hybrid"
+chunker = "sentences"
+memory = "sqlite"

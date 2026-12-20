@@ -1,6 +1,18 @@
-# AI Trust Framework 1.1
+# AI Trust Framework 1.2
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 1.2 knowledge and memory
+
+[Ingestion and retrieval guide](docs/knowledge.md) · [Indexed profile](config/knowledge.toml) · [Knowledge adapters](aitrust/knowledge)
+
+```sh
+python -m aitrust --config config/knowledge.toml ingest
+python -m aitrust --config config/knowledge.toml ask "shipping" --session example
+python -m aitrust --config config/knowledge.toml evaluate
+```
+
+The sample uses offline word hashing and SQLite. Trained embeddings, document parsers and additional databases are opt-in. Assign each tenant its own trusted configuration and source. Reassess release fingerprints after upgrading.
 
 ## Version 1.1 gateway
 

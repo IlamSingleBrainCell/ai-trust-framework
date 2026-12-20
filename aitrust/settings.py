@@ -18,7 +18,7 @@ def load(overlay=None, root="."):
                 cfg[group][key] = val
     for group in cfg.values():
         for key, value in group.items():
-            if type(value) is int and value < (0 if key == "max_remote_calls" else 1):
+            if type(value) is int and value < (0 if key in ("max_remote_calls","overlap") else 1):
                 raise ValueError(f"invalid limit {key}")
             if key != "routes" and isinstance(value, list) and any(not isinstance(x, str) or not x.strip() for x in value):
                 raise ValueError(f"invalid list {key}")
@@ -37,11 +37,14 @@ def load(overlay=None, root="."):
             raise ValueError("invalid environment variable name")
     if cfg["server"]["port"] > 65535:
         raise ValueError("invalid port")
-    for section, key in [("operations", "audit"), ("retrieval", "source")]:
+    for section, key in [("operations", "audit"), ("retrieval", "source"), ("knowledge", "directory")]:
         path = (base / cfg[section][key]).resolve()
         if not path.is_relative_to(base):
             raise ValueError("file path outside project")
         cfg[section][key] = path
     if cfg["operations"]["audit"] == cfg["retrieval"]["source"]:
         raise ValueError("separate audit and source paths")
+    directory = cfg["knowledge"]["directory"]
+    if any(path.is_relative_to(directory) for path in (cfg["operations"]["audit"], cfg["retrieval"]["source"])):
+        raise ValueError("keep source and audit files outside the knowledge directory")
     return cfg

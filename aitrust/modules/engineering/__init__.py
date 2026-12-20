@@ -12,7 +12,9 @@ def benchmark(predict, cases, revision):
         passed = result["status"] == case["status"]
         if case["status"] == "ok":
             passed = (passed and bool(case["contains"]) and case["contains"] in result["answer"]
-                      and case["source"] in result["sources"])
+                      and (case["source"] in result["sources"] or any(
+                          ref["record"] == case["source"] for ref in result.get("references", [])
+                      )))
         results.append(bool(passed))
     fingerprint = hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest()
     return {"revision": revision, "dataset": fingerprint, "cases": len(results),

@@ -1,8 +1,10 @@
 import json
+import re
 import time
 import uuid
 from threading import RLock
 from .plugins import Registry
+from .knowledge import Index, identifier
 from .modules.data import validate
 from .modules.gateway.managed import Unavailable, usage
 from .providers import credential
@@ -26,40 +28,65 @@ class Engine:
             raise ValueError("routes require the managed gateway")
         self.requests = self.remote_calls = 0
         self.lock = RLock()
+        self.index = Index(self) if self.retrieval == "indexed" else None
+        self.memory = None
+        knowledge = cfg.get("knowledge", {})
+        mode = knowledge.get("memory", "off")
+        if mode != "off":
+            if self.index is None or mode not in self.reg.memories:
+                raise ValueError("memory requires indexed retrieval and a registered memory adapter")
+            self.memory = self.reg.memories[mode](knowledge)
 
     def retrieve(self, question):
+        if self.index:
+            return self.adapters["retrieval"](question, {"index": self.index})
         settings = dict(self.cfg["retrieval"], reader=self.adapters["data"])
         return validate(self.adapters["retrieval"](question, settings))
 
     def check(self):
-        self.retrieve("check")
+        if self.index:
+            self.index.read()
+        else:
+            self.retrieve("check")
         if self.router:
             for route in self.router.routes.values():
                 credential(route)
         return self.adapters["infrastructure"](self.cfg)
 
-    def run(self, question, tool=None):
+    def run(self, question, tool=None, *, session=None):
+        if session is not None:
+            identifier(session)
+            if not self.memory:
+                raise ValueError("enable memory before using sessions")
         with self.lock:
             start = time.monotonic()
             self.requests += 1
             self.route = []
             self.attempts = []
             try:
-                result = self._execute(question, tool)
+                result = self._execute(question, tool, session)
             except Exception:
                 result = {"status": "error", "reason": "adapter_failure"}
             result["trace"] = uuid.uuid4().hex
             event = self.adapters["observability"](
                 result["trace"], result["status"], self.model, start, self.remote_calls
             )
+            if self.index:
+                event["tenant"] = self.index.cfg["tenant"]
+                event["knowledge_version"] = next((item["version"] for item in result.get("references", [])), None)
             event["route"] = self.route
             if self.router:
                 event["attempts"] = self.attempts
                 result["attempts"] = self.attempts
             self.adapters["storage"](self.cfg["operations"]["audit"], event)
+            if session and result["status"] == "ok" and tool is None:
+                try:
+                    self.memory.append(session, question, result["answer"])
+                except Exception:
+                    result["memory_saved"] = False
             return result
 
-    def _execute(self, question, tool):
+    def _execute(self, question, tool, session=None):
         p, ops = self.cfg["policy"], self.cfg["operations"]
         a = self.adapters
         if not a["finops"]("requests", self.requests - 1, ops):
@@ -120,9 +147,24 @@ class Engine:
                     return {"status": "abstain", "reason": "insufficient_evidence"}
             if not a["security"](answer, p, "output"):
                 return {"status": "blocked", "reason": "output_policy"}
-            return a["experience"](answer, docs)
+            result = a["experience"](answer, docs)
+            if self.index:
+                result["references"] = [{k: d[k] for k in ("id", "record", "chunk", "source", "version")}
+                                        for d in docs]
+            return result
 
-        return a["orchestration"](question, self.retrieve, respond)
+        def retrieve(query):
+            current = self.retrieve(query)
+            if not current and session and tool is None:
+                prior = self.memory.history(session)
+                if prior and re.fullmatch(r"(what about (it|that|this|those|them)|repeat that)[?.!]*",
+                                          query.casefold().strip()):
+                    previous = prior[-1][0]
+                    if a["security"](previous, p, "input"):
+                        return self.retrieve(previous)
+            return current
+
+        return a["orchestration"](question, retrieve, respond)
 
 
 class BudgetExceeded(Exception):
