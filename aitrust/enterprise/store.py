@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .commercial import EDITIONS
-from . import customers
+from . import customers, market
 from ..knowledge import identifier
 from ..modules.data import validate
 from ..security import Forbidden, Unauthorized
@@ -79,6 +79,7 @@ class Store:
     def init(self):
         with self.connect() as db:
             db.execute(SCHEMA + customers.SCHEMA)
+            market.initialize(db)
 
     def create(self, org, workspace, plan, actor, docs, *, onboard=False, customer_name=None):
         if onboard and plan != "starter":
@@ -109,7 +110,7 @@ class Store:
                    (w, Jsonb(dict(actor=actor, action=action, target=target))))
 
     def policy(self, w, db, lock=False):
-        row = db.execute("""SELECT workspace,organization,version,p.name AS plan,daily_requests,daily_micros,
+        row = db.execute("""SELECT workspace,organization,version,plugins,p.name AS plan,daily_requests,daily_micros,
                             s.plan<>p.name AS trial,workflows,api_keys AND s.plan=p.name AS api_keys,license_revision,license_until<=now() AS expired FROM at_spaces s JOIN at_plans p ON p.name=CASE
                             WHEN s.plan='starter' AND license_revision=0 AND trial_until>now()
                             THEN 'team' ELSE s.plan END
@@ -121,6 +122,10 @@ class Store:
         revision = row.pop("license_revision")
         if expired or (os.getenv("AITRUST_REQUIRE_LICENSE") == "1" and row["plan"] != "starter" and not revision and not trial):
             raise Forbidden("inactive license")
+        roots = row.pop("plugins")
+        if roots:
+            row["installed"] = roots
+            row["plugins"] = market.active(db,roots,row)
         return row
 
     def require_admin(self, db, w, actor):
@@ -130,7 +135,7 @@ class Store:
         if not db.execute("""SELECT 1 FROM at_members WHERE workspace=%s AND actor=%s
                           AND 'admin'=ANY(roles)""", (w,actor)).fetchone():
             raise Forbidden("membership changed")
-        self.policy(w,db)
+        return self.policy(w,db)
 
     def member(self, w, actor, target, roles):
         if target == actor or not set(roles) <= ROLES:

@@ -1,6 +1,6 @@
 """Opt-in multi-workspace FastAPI service."""
 from pathlib import Path
-from . import customers
+from . import customers, market
 from .commercial import settings,connect_origin,subscribe,evidence
 from fastapi.encoders import jsonable_encoder
 from ..knowledge import identifier
@@ -35,7 +35,7 @@ class Membership(BaseModel):
 def application(cfg, store=None, root=Path("dashboard")):
     store = store or Store()
     runtime = Runtime(cfg,store)
-    app = FastAPI(title="AI Trust Enterprise", version="2.1.0", docs_url=None, redoc_url=None)
+    app = FastAPI(title="AI Trust Enterprise", version="2.2.0", docs_url=None, redoc_url=None)
     app.state.runtime = runtime
     console = settings(cfg["security"]["issuer"])
 
@@ -149,6 +149,16 @@ def application(cfg, store=None, root=Path("dashboard")):
         result = store.overview(workspace,profile(runtime.engine(policy))["fingerprint"])
         result["actor"] = identity[0]
         return result
+
+    @app.get("/admin/{workspace}/plugins",dependencies=protected)
+    def listings(workspace: str,request: Request):
+        identity,_ = principal(request,workspace,"plugins")
+        return market.listing(store,cfg,workspace,identity[0])
+
+    @app.post("/admin/{workspace}/plugins/{operation}/{ref}",dependencies=protected)
+    def install(workspace: str,operation: Literal["install","remove"],ref: str,request: Request):
+        identity,_ = principal(request,workspace,"plugins")
+        return market.change(store,cfg,workspace,identity[0],operation,ref)
 
     @app.put("/admin/{workspace}/members",dependencies=protected)
     def members(workspace: str, request: Request, body: Membership):

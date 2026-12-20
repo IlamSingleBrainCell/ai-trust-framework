@@ -54,17 +54,47 @@ function Portal({account:a,action,busy,back}) {
         h('small',null,n.created.slice(0,10)),n.seen?h('span',null,'Read'):
           button('Mark read',()=>action('/read/'+n.id),{disabled:busy})))));
 }
+function Marketplace({items,busy,change,upgrade}) {
+  const [filter,setFilter]=React.useState('all');
+  const visible=items.filter(i=>filter==='all'||(filter==='installed'?i.installed:i.kind===filter));
+  return h('section',{className:'market'},
+    h('div',{className:'line'},h('h2',null,'Plugin marketplace'),
+      h('select',{'aria-label':'Filter plugins',value:filter,onChange:e=>setFilter(e.target.value)},
+        Object.entries({all:'All plugins',installed:'Installed',model:'Local models',route:'Managed providers',
+          retrieval:'Retrieval',experience:'Presentation',workflow:'Workflows'}).map(([value,name])=>
+            h('option',{value,key:value},name)))),
+    h('p',null,'Changes apply to this workspace immediately. Run validation again after each change.'),
+    !visible.length && h('p',null,'No matching releases.'),
+    h('div',{className:'releases'},visible.map(item=>{
+      const current=items.find(i=>i.direct && i.id===item.id);
+      const deps=Object.entries(item.requires).map(([id,v])=>id+'@'+v);
+      const status=item.active?'Active':item.installed?'Inactive · '+item.status:item.status;
+      const action=item.direct?'Remove':current?'Switch version':'Install';
+      return h('article',{key:item.ref},
+        h('small',null,item.kind+' / '+editions[item.tier]),
+        h('h3',null,item.id,' ',h('span',null,'v'+item.version)),
+        h('p',null,item.description),
+        deps.length>0 && h('p',null,'Includes '+deps.join(', ')),
+        h('div',{className:'row'},h('span',null,status),
+          item.installed && !item.direct ? h('b',null,'Dependency') :
+          (item.direct || item.status==='available') &&
+            button(action,()=>change(item.direct?'remove':'install',item.ref),
+              {disabled:busy,'aria-label':action+' '+item.ref}),
+          item.status==='upgrade' && button('View plans',upgrade,{disabled:busy})));
+    })));
+}
 function Admin({config,manager,authenticated,problem}) {
   const [session,setSession] = React.useState(null);
   const [data,setData] = React.useState(null);
   const [message,setMessage] = React.useState(problem);
+  const [items,setItems]=React.useState(null);
   const [account,setAccount] = React.useState(null);
   React.useEffect(()=>{ if(authenticated) load(authenticated); },[]);
   const [secret,setSecret] = React.useState('');
   const [busy,setBusy] = React.useState(false);
   const [pending,setPending] = React.useState(null);
   function reset(){
-    setAccount(null); setData(null); setSession(null); setSecret(''); setMessage(''); setPending(null);
+    setItems(null); setAccount(null); setData(null); setSession(null); setSecret(''); setMessage(''); setPending(null);
   }
   async function portal(s,path='') {
     setBusy(true); setMessage(''); setSecret(''); setPending(null);
@@ -81,7 +111,7 @@ function Admin({config,manager,authenticated,problem}) {
       }
       const result=await fetch(url,{headers});
       if(!result.ok) throw new Error();
-      setAccount(await result.json()); setSession(s); setData(null);
+      setItems(null); setAccount(await result.json()); setSession(s); setData(null);
     } catch { setMessage('Customer portal request failed. Check access or try again.'); }
     finally { setBusy(false); }
   }
@@ -101,13 +131,31 @@ function Admin({config,manager,authenticated,problem}) {
         setMessage('Workspace updated');
       }
       const current = await get('','GET');
-      setAccount(null); setSession(s); setData(current);
+      setItems(null); setAccount(null); setSession(s); setData(current);
     } catch(e) {
       if(!path && e.message==='Access denied') {
         await portal(s); setMessage('Workspace access denied. Check your subscription or contact support.');
       } else { reset(); setMessage(e.message); }
     }
     finally { setBusy(false); }
+  }
+  async function market(operation,ref) {
+    setBusy(true); setSecret(''); setPending(null); setMessage('');
+    const url='/admin/'+encodeURIComponent(session.workspace);
+    const headers={Authorization:'Bearer '+session.token};
+    try {
+      if(operation) {
+        const result=await fetch(url+'/plugins/'+operation+'/'+encodeURIComponent(ref),{method:'POST',headers});
+        if(!result.ok) throw new Error();
+      }
+      const [catalog,current]=await Promise.all([fetch(url+'/plugins',{headers}),fetch(url,{headers})]);
+      if(!catalog.ok || !current.ok) throw new Error();
+      setData(await current.json()); setItems(await catalog.json());
+      if(operation) setMessage('Plugins updated. Run workspace validation again.');
+    } catch {
+      setItems(null);
+      setMessage('Could not verify plugin status. Refresh and check your plan or dependencies.');
+    } finally { setBusy(false); }
   }
   async function download() {
     setBusy(true);
@@ -174,6 +222,9 @@ function Admin({config,manager,authenticated,problem}) {
     h('div',{className:'line'},h('div',null,h('small',null,data.subscription.edition+' / '+(data.subscription.expires?'Expires '+data.subscription.expires.slice(0,10):'Workspace')),
       h('h1',null,p.workspace),h('code',null,p.organization)),button('Customer portal',()=>portal(session),{disabled:busy}),button('Refresh',()=>load(session),{disabled:busy})),
     notice,
+    h('div',{className:'line'},button(items?'Close marketplace':'Browse plugins',
+      ()=>items?setItems(null):market(),{disabled:busy})),
+    items && h(Marketplace,{items,busy,change:market,upgrade:()=>portal(session)}),
     h('section',{className:'metrics'},
       card('Requests today',u.requests,'of '+p.daily_requests+' · UTC'),
       card('Charged or held','$'+u.charged_usd,'of $'+p.daily_micros/1000000+' · UTC'),

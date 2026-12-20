@@ -28,3 +28,10 @@ button{background:var(--accent,#126659)}
 .trend th{color:#465f69;font-size:13px}
 details p{margin-left:20px}
 @media(max-width:560px){.trend{font-size:12px}.trend th{font-size:11px}.metrics{gap:14px}}
+.market select{padding:9px;border:1px solid #96aeab;border-radius:7px;background:white}
+.releases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.releases article{padding:18px;border:1px solid #cfdfdb;border-radius:12px;display:flex;flex-direction:column;min-width:0}
+.releases h3{margin:10px 0 4px}
+.releases h3 span{font-size:14px;color:#566b70;font-weight:400}
+.releases p{margin:4px 0 16px}
+.releases .row{margin-top:auto;padding-bottom:0}

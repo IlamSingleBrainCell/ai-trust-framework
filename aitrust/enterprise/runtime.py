@@ -5,6 +5,7 @@ from threading import RLock
 from psycopg.types.json import Jsonb
 
 from .. import Engine
+from ..marketplace import configure
 from ..agents.journal import Journal
 from ..centre.adapters import digest
 from ..modules.gateway.managed import price
@@ -109,7 +110,11 @@ class Runtime:
             cfg = copy.deepcopy(self.cfg)
             cfg["knowledge"]["tenant"] = w
             cfg["enterprise"] = dict(policy,source_digest=digest(docs))
+            configure(cfg,policy.get("plugins",{}))
             engine = Engine(cfg)
+            if policy.get("plugins") and cfg["workflow"]["plan"]:
+                from ..agents.plan import validate_plan
+                validate_plan(engine)
             engine.adapters["data"] = lambda path: docs
             engine.adapters["storage"] = self.sink(w)
             if engine.router:
