@@ -15,6 +15,17 @@ def main():
     ask.add_argument("question")
     ask.add_argument("--tool")
     ask.add_argument("--session")
+    flow = commands.add_parser("workflow")
+    actions = flow.add_subparsers(dest="action", required=True)
+    start = actions.add_parser("start")
+    start.add_argument("question")
+    start.add_argument("--actor", required=True)
+    actions.add_parser("status").add_argument("run_id")
+    for name in ("approve", "reject"):
+        decision = actions.add_parser(name)
+        decision.add_argument("run_id")
+        decision.add_argument("approval_id")
+        decision.add_argument("--reviewer", required=True)
     commands.add_parser("ingest")
     forget = commands.add_parser("forget")
     forget.add_argument("session")
@@ -30,6 +41,18 @@ def main():
     args = parser.parse_args()
     try:
         engine = Engine(load(args.config))
+        if args.command == "workflow":
+            from .agents import Workflow
+            workflow = Workflow(engine)
+            if args.action == "start":
+                result = workflow.start(args.question, args.actor)
+            elif args.action == "status":
+                result = workflow.status(args.run_id)
+            else:
+                result = workflow.decision(args.run_id, args.approval_id, args.reviewer,
+                                           args.action == "approve")
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0 if result["status"] == "completed" else (3 if result["status"] == "pending" else 1)
         if args.command == "ingest":
             if not engine.index:
                 parser.error("select indexed retrieval")

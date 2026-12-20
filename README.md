@@ -1,6 +1,16 @@
-# AI Trust Framework 1.2
+# AI Trust Framework 1.3
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 1.3 agent workflows
+
+[Workflow guide](docs/agents.md) · [Support example](workflows/support.toml) · [Connector templates](workflows/enterprise.example.toml)
+
+```sh
+python -m aitrust --config config/agents.toml workflow start shipping --actor operator
+```
+
+Use native or LangGraph execution, register local agents and compose ordered handoffs. Explicit MCP, A2A, OpenAPI and webhook steps pause for a separate review decision. Run only from a trusted host. The CLI accepts operator-supplied identity labels and stores plaintext checkpoints. Reassess release fingerprints after upgrading.
 
 ## Version 1.2 knowledge and memory
 

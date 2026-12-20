@@ -3,6 +3,7 @@ import os
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 
+from .agents import AGENTS
 from .knowledge import indexed
 from .knowledge.documents import documents
 from .knowledge.embeddings import hashed, ollama
@@ -40,6 +41,7 @@ def chat(question, docs, model):
 class Registry:
     """Register trusted Python functions explicitly in the host application."""
     def __init__(self):
+        self.agents = dict(AGENTS)
         self.models = {"extractive": extractive, "chat": chat, "first": first, "managed": generate}
         self.retrievers = {"keyword": keyword, "jaccard": jaccard, "indexed": indexed}
         self.tools = {"lookup": lookup}

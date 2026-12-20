@@ -47,4 +47,6 @@ def load(overlay=None, root="."):
     directory = cfg["knowledge"]["directory"]
     if any(path.is_relative_to(directory) for path in (cfg["operations"]["audit"], cfg["retrieval"]["source"])):
         raise ValueError("keep source and audit files outside the knowledge directory")
+    from .agents.plan import configure
+    configure(cfg, base)
     return cfg

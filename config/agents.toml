@@ -1,0 +1,3 @@
+[workflow]
+plan = "workflows/support.toml"
+allowed = ["research", "review", "compose"]

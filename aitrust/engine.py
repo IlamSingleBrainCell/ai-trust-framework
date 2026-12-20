@@ -44,6 +44,9 @@ class Engine:
         return validate(self.adapters["retrieval"](question, settings))
 
     def check(self):
+        if self.cfg.get("workflow", {}).get("plan"):
+            from .agents.plan import validate_plan
+            validate_plan(self)
         if self.index:
             self.index.read()
         else:

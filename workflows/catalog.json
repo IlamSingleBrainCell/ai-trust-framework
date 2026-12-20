@@ -1,0 +1,7 @@
+{
+  "openapi":"3.1.0",
+  "info":{"title":"Example product catalogue","version":"1.0"},
+  "paths":{"/lookup":{"get":{"operationId":"lookup","parameters":[
+    {"in":"query","name":"query","required":true,"schema":{"type":"string"}}
+  ],"responses":{"200":{"description":"Product details"}}}}}
+}

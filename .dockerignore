@@ -15,3 +15,8 @@
 !config/ollama.toml
 !aitrust/knowledge/**
 !config/knowledge.toml
+!aitrust/agents/**
+!aitrust/connectors/**
+!config/agents.toml
+!workflows/
+!workflows/support.toml

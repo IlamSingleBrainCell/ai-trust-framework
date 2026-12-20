@@ -38,6 +38,8 @@ def profile(engine, mapping="trust/modules.json", catalog="trust/controls.json")
     cfg = {k: dict(v) for k, v in engine.cfg.items()}
     cfg["retrieval"]["source"] = hashlib.sha256(cfg["retrieval"]["source"].read_bytes()).hexdigest()
     cfg["operations"]["audit"] = cfg["operations"]["audit"].name
+    if "workflow" in cfg:
+        cfg["workflow"]["journal"] = cfg["workflow"]["journal"].name
     knowledge = None
     if "knowledge" in cfg:
         cfg["knowledge"]["directory"] = cfg["knowledge"]["directory"].name

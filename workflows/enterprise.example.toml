@@ -1,0 +1,46 @@
+# Off by default. Copy only approved connectors and steps into a local plan.
+name = "support-handoff"
+
+[connectors.catalog]
+kind = "openapi"
+endpoint = "https://example.invalid"
+operation = "lookup"
+spec = "catalog.json"
+key_env = "CATALOG_TOKEN"
+
+[connectors.lookup]
+kind = "mcp"
+endpoint = "https://example.invalid/mcp"
+tool = "lookup"
+field = "query"
+key_env = "MCP_TOKEN"
+
+[connectors.specialist]
+kind = "a2a"
+endpoint = "https://example.invalid/message:send"
+key_env = "AGENT_TOKEN"
+
+[connectors.notify]
+kind = "webhook"
+endpoint = "https://example.invalid/hooks/ticket"
+key_env = "WEBHOOK_TOKEN"
+
+[[steps]]
+id = "product"
+agent = "catalog"
+inputs = ["question"]
+
+[[steps]]
+id = "facts"
+agent = "lookup"
+inputs = ["question"]
+
+[[steps]]
+id = "review"
+agent = "specialist"
+inputs = ["product", "facts"]
+
+[[steps]]
+id = "ticket"
+agent = "notify"
+inputs = ["review"]

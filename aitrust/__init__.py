@@ -2,4 +2,5 @@
 from .engine import Engine
 from .settings import load
 from .plugins import Registry
-__all__ = ["Engine", "Registry", "load"]
+from .agents import Workflow
+__all__ = ["Engine", "Registry", "load", "Workflow"]

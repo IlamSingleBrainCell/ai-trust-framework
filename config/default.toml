@@ -71,3 +71,13 @@ rerank = true
 memory = "off"
 turns = 4
 ttl_seconds = 3600
+
+[workflow]
+plan = ""
+journal = "runtime/workflows.sqlite"
+allowed = []
+max_steps = 16
+max_external_calls = 4
+timeout_seconds = 15
+approval_ttl_seconds = 900
+runtime = "native"
