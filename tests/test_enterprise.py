@@ -350,7 +350,49 @@ class Enterprise(unittest.TestCase):
         print("Workspace read p95 seconds", times[18])
         self.assertLess(times[18],10)
 
+    def simulate_payment(self):
+        """Exercise real HTTP checkout and signed settlement without a payment account."""
+        from http.server import HTTPServer, BaseHTTPRequestHandler
+        from threading import Thread
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        calls = []
+        class Adapter(BaseHTTPRequestHandler):
+            def do_POST(self):
+                calls.append((self.headers["Authorization"],self.headers["Idempotency-Key"],
+                              json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"url":"https://pay.example/order"}')
+
+        key = rsa.generate_private_key(public_exponent=65537,key_size=2048)
+        pem = key.public_key().public_bytes(Encoding.PEM,PublicFormat.SubjectPublicKeyInfo)
+        with HTTPServer(("127.0.0.1",0),Adapter) as server, patch.dict(
+                os.environ,AITRUST_CHECKOUT_TOKEN="sandbox",AITRUST_CHECKOUT_ORIGIN="https://pay.example",
+                AITRUST_CHECKOUT_URL=f"http://127.0.0.1:{server.server_port}/checkout",
+                AITRUST_LICENSE_ISSUER="sandbox",AITRUST_LICENSE_PUBLIC_KEY=pem.decode()):
+            Thread(target=server.serve_forever,daemon=True).start()
+            try:
+                url = "/customer/"+self.w+"/checkout/enterprise"
+                response = self.client.post(url,headers=self.auth)
+                self.assertEqual(response.json(),{"url":"https://pay.example/order"})
+            finally:
+                server.shutdown()
+            auth,request_id,order = calls[0]
+            self.assertEqual(auth,"Bearer sandbox")
+            self.assertEqual(request_id,self.w+":enterprise:0")
+            now = int(time.time())
+            grant = dict(iss="sandbox",aud="aitrust-subscriptions",sub=order["workspace"],
+                         org=order["organization"],plan=order["plan"],revision=order["revision"]+1,
+                         jti="paid-"+self.w,iat=now,exp=now+600,
+                         invoice=dict(number="INV-01",currency="USD",amount_minor=12500))
+            token = self.jwt.encode(grant,key,algorithm="RS256",headers={"typ":"aitrust-license+jwt"})
+            for status in ["applied","duplicate"]:
+                response = self.client.post("/subscriptions",headers={"Authorization":"Bearer "+token})
+                self.assertEqual(response.json()["status"],status)
+
     def test_browser(self):
+        self.simulate_payment()
         import shutil
         from playwright.sync_api import sync_playwright
         proc = subprocess.Popen([sys.executable,"-m","aitrust.enterprise","serve"],
@@ -374,6 +416,13 @@ class Enterprise(unittest.TestCase):
                 page.get_by_text("Open workspace").click()
                 page.get_by_role("button",name="Customer portal").click()
                 page.get_by_text("Paid invoices").wait_for()
+                page.get_by_text("USD 125.00").wait_for()
+                with page.expect_download() as invoice:
+                    page.get_by_text("Download JSON").click()
+                record = json.loads(invoice.value.path().read_text())
+                self.assertEqual(record["workspace"],self.w)
+                self.assertEqual(record["number"],"INV-01")
+                self.assertEqual(record["plan"],"enterprise")
                 page.get_by_text("Open workspace").click()
                 page.get_by_text("Issue key").click()
                 page.get_by_text("Rotate",exact=True).wait_for()
