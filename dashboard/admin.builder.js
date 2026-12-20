@@ -1,5 +1,5 @@
 // Loaded before admin.js. Use the console's shared React helpers at render time.
-function Builder({session,close}) {
+function Builder({session,close,dirtyRef}) {
   const [studio,setStudio]=React.useState(null);
   const [draft,setDraft]=React.useState(null);
   const [version,setVersion]=React.useState(0);
@@ -10,6 +10,7 @@ function Builder({session,close}) {
   const [question,setQuestion]=React.useState('');
   const [result,setResult]=React.useState(null);
   const [dirty,setDirty]=React.useState(false);
+  React.useEffect(()=>{dirtyRef.current=dirty;},[dirty]);
   const [pending,setPending]=React.useState(null);
   const dragged=React.useRef(null);
   const base='/admin/'+encodeURIComponent(session.workspace)+'/builder';
