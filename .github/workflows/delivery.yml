@@ -9,10 +9,37 @@ on:
         required: true
         type: string
 
+      publish_packages:
+        description: Also publish to configured Python and npm registries after GHCR
+        required: false
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m pip install build twine
+          python3 -m build
+          python3 -m twine check dist/*
+          npm pack ./sdk/typescript --ignore-scripts --pack-destination dist
+          python3 scripts/check_packages.py
+          cd dist
+          sha256sum *.whl *.tar.gz *.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: checked-packages
+          path: dist/
+          if-no-files-found: error
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -81,7 +108,7 @@ jobs:
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_revision == github.sha
-    needs: [image, terraform]
+    needs: [image, terraform, packages]
     environment: release
     permissions:
       contents: read
@@ -123,3 +150,32 @@ jobs:
           cosign sign --yes --tlog-upload=false --key env://COSIGN_PRIVATE_KEY "$ref"
           cosign verify --key cosign.pub --insecure-ignore-tlog "$ref"
           echo "Verified $ref" >> "$GITHUB_STEP_SUMMARY"
+
+  publish-packages:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_packages && github.ref == 'refs/heads/main' && inputs.approved_revision == github.sha
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: release
+    env:
+      TWINE_REPOSITORY_URL: ${{ vars.PYTHON_REGISTRY_URL }}
+      NPM_REGISTRY: ${{ vars.NPM_REGISTRY_URL }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: checked-packages
+      - run: |
+          sha256sum --check SHA256SUMS
+          [[ "$TWINE_REPOSITORY_URL" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9./_-]*$ ]]
+          [[ "$NPM_REGISTRY" =~ ^https://[a-zA-Z0-9.-]+/([a-zA-Z0-9._-]+/)*$ ]]
+          python3 -m pip install twine
+          printf '%s:_authToken=${NPM_TOKEN}\n' "${NPM_REGISTRY#https:}" > "$RUNNER_TEMP/registry.npmrc"
+      - name: Upload Python distributions
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
+        run: python3 -m twine upload --non-interactive *.whl *.tar.gz
+      - name: Upload restricted SDK
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish *.tgz --ignore-scripts --access restricted --registry "$NPM_REGISTRY" --userconfig "$RUNNER_TEMP/registry.npmrc"

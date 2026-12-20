@@ -102,7 +102,7 @@ function Admin({config,manager,authenticated,problem}) {
   const notice = h('div',{role:'status'}, busy?'Loading…':message);
   if(!data) return h(React.Fragment,null,top,h('main',{className:'login'},h('section',null,
     h('h1',null,'Workspace access'),h('p',null,'Use a workspace administrator token from your identity provider.'),
-    h('form',{onSubmit:login},h('label',null,'Workspace ID',h('input',{name:'workspace',required:true,pattern:'[a-z0-9][a-z0-9_-]{0,63}'})),
+    h('form',{onSubmit:login},h('label',null,'Workspace ID',h('input',{name:'workspace',required:true,pattern:'[a-z0-9][a-z0-9_\\-]{0,63}'})),
       h('label',null,'Access token',h('input',{name:'token',type:'password',autoComplete:'off'})),
       h('button',{disabled:busy},'Open workspace'),
       manager && h('button',{value:'sso',disabled:busy},'Single sign-on'),

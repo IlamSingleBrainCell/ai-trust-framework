@@ -326,6 +326,22 @@ class Enterprise(unittest.TestCase):
                 self.assertEqual(json.loads(event.value.path().read_text())["workspace"],self.w)
                 page.set_viewport_size({"width":375,"height":800})
                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                page.get_by_text("Sign out").click()
+                issuer = self.cfg["security"]["issuer"]
+                page.route(issuer+".well-known/openid-configuration",lambda route: route.fulfill(
+                    headers={"Access-Control-Allow-Origin":"*"},
+                    json={"issuer":issuer,"authorization_endpoint":issuer+"authorize",
+                          "token_endpoint":issuer+"token"}))
+                page.route(issuer+"authorize?*",lambda route: route.fulfill(body="Test identity provider"))
+                page.get_by_label("Workspace ID").fill(self.w)
+                page.get_by_text("Single sign-on").click()
+                page.wait_for_url(issuer+"authorize?*")
+                from urllib.parse import parse_qs, urlsplit
+                query = parse_qs(urlsplit(page.url).query)
+                self.assertEqual(query["code_challenge_method"],["S256"])
+                self.assertEqual(query["response_type"],["code"])
+                self.assertEqual(query["client_id"],["console"])
+                self.assertNotIn("access_token",query)
                 browser.close()
         finally:
             proc.terminate()
