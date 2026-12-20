@@ -1,6 +1,12 @@
-# AI Trust Framework 1.0
+# AI Trust Framework 1.1
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 1.1 gateway
+
+[Provider setup and routing guide](docs/gateway.md) · [TOML provider templates](config/providers.example.toml) · [Local Ollama profile](config/ollama.toml)
+
+Configure priority, round-robin or cost routing. Each managed attempt goes through the call budget and generates usage metadata. Run `python -m aitrust usage` for local estimates. The default remains offline. Recreate release evidence fingerprints when upgrading configurations.
 
 ## Modular integration
 

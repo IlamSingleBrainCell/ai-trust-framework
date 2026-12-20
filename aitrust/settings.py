@@ -20,7 +20,7 @@ def load(overlay=None, root="."):
         for key, value in group.items():
             if type(value) is int and value < (0 if key == "max_remote_calls" else 1):
                 raise ValueError(f"invalid limit {key}")
-            if isinstance(value, list) and any(not isinstance(x, str) or not x.strip() for x in value):
+            if key != "routes" and isinstance(value, list) and any(not isinstance(x, str) or not x.strip() for x in value):
                 raise ValueError(f"invalid list {key}")
     model = cfg["model"]
     if model["provider"] == "chat":

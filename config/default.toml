@@ -42,3 +42,13 @@ validation = "answered"
 observability = "metadata"
 finops = "counter"
 infrastructure = "local"
+
+[routing]
+strategy = "priority"
+max_attempts = 3
+backoff_ms = 100
+failure_threshold = 3
+cooldown_seconds = 30
+requests_per_minute = 60
+max_tokens = 512
+routes = []

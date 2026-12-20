@@ -4,10 +4,10 @@ Each row links to a Python package. Select the implementation in a TOML overlay.
 
 | Area | Adapters | Interface | Production extension |
 |---|---|---|---|
-| 1 [models](../aitrust/modules/models) | extractive, first, chat | question, documents, model settings → text or UNKNOWN | Connect a reviewed endpoint and evaluate its quality |
+| 1 [models](../aitrust/modules/models) | extractive, first, chat, managed | question, documents, model settings → text or UNKNOWN | Connect a reviewed endpoint and evaluate its quality |
 | 2 [engineering](../aitrust/modules/engineering) | benchmark | predict, labelled cases, revision → evaluation report | Training and experiment registry |
 | 3 [serving](../aitrust/modules/serving) | in_process | model callable, question, documents, settings → text | Dedicated inference hosting and scaling |
-| 4 [gateway](../aitrust/modules/gateway) | direct, local_fallback | call, primary name → text | Distributed routing and circuit breakers |
+| 4 [gateway](../aitrust/modules/gateway) | direct, local_fallback, [managed](gateway.md) | call, primary name → text | Cross-worker routing state |
 | 5 [data](../aitrust/modules/data) | json, jsonl | source Path → validated id/text records | Connectors and data lineage |
 | 6 [retrieval](../aitrust/modules/retrieval) | keyword, jaccard | question, retrieval settings including reader → documents | Tenant-aware vector search |
 | 7 [storage](../aitrust/modules/storage) | jsonl, sqlite | audit Path, event → persist metadata | Conversation memory and managed databases |
@@ -17,7 +17,7 @@ Each row links to a Python package. Select the implementation in a TOML overlay.
 | 11 [security](../aitrust/modules/security) | basic, no_email | text, policy, input or output → allow boolean | Identity, isolation and privacy review |
 | 12 [validation](../aitrust/modules/validation) | answered, verbatim | answer, documents → accept boolean | Independent factual and safety evaluation |
 | 13 [observability](../aitrust/modules/observability) | metadata | trace, status, model, monotonic start, calls → event | Central traces and alerts |
-| 14 [finops](../aitrust/modules/finops) | counter | requests or remote_calls, used, limits → allow boolean | Shared budgets and spend reporting |
+| 14 [finops](../aitrust/modules/finops) | counter | requests or remote_calls, used, limits → allow boolean | Distributed budgets and billing reconciliation |
 | 15 [infrastructure](../aitrust/modules/infrastructure) | local | settings → preflight report or exception | Managed provisioning and rollback |
 
 ## Register an adapter

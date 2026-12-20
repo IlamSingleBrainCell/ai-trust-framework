@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 WORKDIR /app
 COPY aitrust/ aitrust/
-COPY config/default.toml config/container.toml config/strict.toml config/
+COPY config/default.toml config/container.toml config/strict.toml config/ollama.toml config/
 COPY knowledge/sample.json knowledge/evaluation.json knowledge/
 COPY trust/ trust/
 RUN mkdir runtime && chown 10001:10001 runtime

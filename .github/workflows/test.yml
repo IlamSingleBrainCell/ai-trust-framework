@@ -21,3 +21,5 @@ jobs:
       - run: python -m aitrust evaluate
       - run: python -m aitrust --config config/strict.toml evaluate
       - run: python -m aitrust modules
+      - run: python -m aitrust --config config/ollama.toml check
+      - run: python -m aitrust usage
