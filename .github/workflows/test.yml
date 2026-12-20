@@ -94,8 +94,8 @@ jobs:
           docker run -d --name opa -p 127.0.0.1:8181:8181 \
             -v "$PWD/trust/access.rego:/access.rego:ro" openpolicyagent/opa:1.4.2 \
             run --server --addr=0.0.0.0:8181 /access.rego
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8181/health
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8200/v1/sys/health
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:8181/health
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:8200/v1/sys/health
           curl -fsS -H "X-Vault-Token: $VAULT_TOKEN" -H 'Content-Type: application/json' \
             -d "{\"data\":{\"checkpoint_key\":\"$(openssl rand -base64 32)\"}}" \
             http://127.0.0.1:8200/v1/secret/data/aitrust
