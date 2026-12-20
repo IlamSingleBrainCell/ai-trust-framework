@@ -13,3 +13,9 @@ knowledge/private/
 *.key
 workflows/local*
 node_modules/
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+*.auto.tfvars.json
+deploy/local*

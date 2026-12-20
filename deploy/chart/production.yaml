@@ -1,0 +1,11 @@
+environment: production
+tenant: production
+existingSecret: ai-trust-production
+runtimeClaim: ai-trust-runtime
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: "2"
+    memory: 1Gi

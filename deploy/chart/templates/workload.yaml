@@ -1,0 +1,112 @@
+{{- $v := .Values -}}
+{{- if not (has $v.environment (list "development" "staging" "production")) }}{{ fail "unknown environment" }}{{ end -}}
+{{- if not (regexMatch "^[a-z0-9][a-z0-9_-]{0,63}$" $v.tenant) }}{{ fail "invalid tenant" }}{{ end -}}
+{{- if and $v.image.digest (not (regexMatch "^sha256:[a-f0-9]{64}$" $v.image.digest)) }}{{ fail "invalid image digest" }}{{ end -}}
+{{- if ne $v.environment "development" -}}
+{{- if not $v.image.digest }}{{ fail "pin the approved image digest" }}{{ end -}}
+{{- if or (not (hasPrefix "https://" $v.security.issuer)) (empty $v.security.audience) }}{{ fail "configure HTTPS issuer and audience" }}{{ end -}}
+{{- end -}}
+{{- if and (eq $v.environment "production") (not $v.runtimeClaim) }}{{ fail "production requires a runtime claim" }}{{ end -}}
+{{- if and $v.extraConfig (not $v.runtimeClaim) }}{{ fail "extraConfig requires persistent runtime" }}{{ end -}}
+{{- if and $v.runtimeClaim (or $v.autoscaling.enabled (ne (int $v.replicas) 1)) }}{{ fail "persistent runtime requires exactly one worker without HPA" }}{{ end -}}
+{{- if or (lt (int $v.replicas) 1) (lt (int $v.autoscaling.min) 1) (gt (int $v.autoscaling.min) (int $v.autoscaling.max)) }}{{ fail "invalid scaling limits" }}{{ end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+data:
+  api.toml: |
+    {{- include "aitrust.config" . | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "aitrust.labels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  {{- if not $v.autoscaling.enabled }}
+  replicas: {{ $v.replicas }}
+  {{- end }}
+  strategy:
+    type: {{ if $v.runtimeClaim }}Recreate{{ else }}RollingUpdate{{ end }}
+  selector:
+    matchLabels:
+      {{- include "aitrust.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "aitrust.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "aitrust.config" . | sha256sum | quote }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with $v.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: api
+          image: "{{ $v.image.repository }}{{ if $v.image.digest }}@{{ $v.image.digest }}{{ else }}:{{ $v.image.tag }}{{ end }}"
+          imagePullPolicy: {{ $v.image.pullPolicy }}
+          command: ["python","-m","aitrust","--config","/etc/aitrust/api.toml","serve"]
+          envFrom:
+            - secretRef:
+                name: {{ required "set existingSecret" $v.existingSecret | quote }}
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml $v.resources | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: runtime, mountPath: /app/runtime}
+            - {name: config, mountPath: /etc/aitrust, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ .Release.Name }}-config
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: runtime
+          {{- if $v.runtimeClaim }}
+          persistentVolumeClaim:
+            claimName: {{ $v.runtimeClaim | quote }}
+          {{- else }}
+          emptyDir: {sizeLimit: 512Mi}
+          {{- end }}

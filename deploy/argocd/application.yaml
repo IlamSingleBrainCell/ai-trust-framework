@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ai-trust-staging
+  namespace: argocd
+spec:
+  project: ai-trust
+  source:
+    repoURL: https://github.com/IlamSingleBrainCell/ai-trust-framework.git
+    targetRevision: REPLACE_WITH_REVIEWED_COMMIT
+    path: deploy/chart
+    helm:
+      valueFiles:
+        - staging.yaml
+      valuesObject:
+        image:
+          digest: REPLACE_WITH_APPROVED_DIGEST
+        imagePullSecrets:
+          - name: ghcr-pull
+        security:
+          issuer: https://identity.example.invalid/
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ai-trust-staging
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas

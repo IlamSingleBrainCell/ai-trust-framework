@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["environment", "image", "existingSecret", "replicas", "autoscaling", "tenant", "security"],
+  "properties": {
+    "environment": {"enum": ["development", "staging", "production"]},
+    "image": {
+      "type": "object",
+      "required": ["repository", "tag", "digest", "pullPolicy"],
+      "properties": {
+        "repository": {"type": "string", "pattern": "^[a-z0-9][a-z0-9./:_-]*$"},
+        "tag": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"},
+        "digest": {"type": "string", "pattern": "^(sha256:[0-9a-f]{64})?$"},
+        "pullPolicy": {"enum": ["IfNotPresent", "Never", "Always"]}
+      }
+    },
+    "existingSecret": {"type": "string", "minLength": 1},
+    "replicas": {"type": "integer", "minimum": 1},
+    "runtimeClaim": {"type": "string"},
+    "tenant": {"type": "string"},
+    "extraConfig": {"type": "string"},
+    "security": {
+      "type": "object",
+      "required": ["issuer", "audience"],
+      "properties": {"issuer": {"type": "string"}, "audience": {"type": "string"}}
+    },
+    "autoscaling": {
+      "type": "object",
+      "required": ["enabled", "min", "max", "targetCPU"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "min": {"type": "integer", "minimum": 1},
+        "max": {"type": "integer", "minimum": 1},
+        "targetCPU": {"type": "integer", "minimum": 1, "maximum": 100}
+      }
+    }
+  }
+}

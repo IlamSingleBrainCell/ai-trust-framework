@@ -1,0 +1,28 @@
+environment: development
+image:
+  repository: ghcr.io/ilamsinglebraincell/ai-trust-framework
+  tag: "1.7.0"
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+existingSecret: ai-trust-api
+replicas: 1
+runtimeClaim: ""
+autoscaling:
+  enabled: false
+  min: 2
+  max: 5
+  targetCPU: 70
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+security:
+  issuer: ""
+  audience: "ai-trust"
+tenant: demo
+# Extra TOML sections for a single worker with a persistent runtime.
+extraConfig: ""

@@ -1,0 +1,125 @@
+name: Delivery checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      approved_revision:
+        description: Reviewed main commit SHA for GHCR publication
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.10.5
+      - run: terraform -chdir=deploy/terraform fmt -recursive -check -diff
+      - run: terraform -chdir=deploy/terraform init -backend=false -input=false
+      - run: terraform -chdir=deploy/terraform validate
+      - run: terraform -chdir=deploy/terraform test
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: docker build --pull -t aitrust:ci .
+      - run: docker run --rm --network none aitrust:ci python -m aitrust check
+      - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        with:
+          image: aitrust:ci
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: aitrust:ci
+          scanners: vuln
+          format: json
+          output: trivy.json
+          exit-code: '0'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: image-evidence
+          path: |
+            sbom.spdx.json
+            trivy.json
+          if-no-files-found: error
+          retention-days: 14
+      - run: python scripts/check_image.py
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: v3.19.0
+      - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1
+        with:
+          cluster_name: aitrust-ci
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        with:
+          cosign-release: v2.6.1
+      - run: bash scripts/check_signature.sh
+      - run: bash scripts/check_cluster.sh
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_revision == github.sha
+        run: docker save aitrust:ci -o image.tar
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_revision == github.sha
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tested-image
+          path: image.tar
+          retention-days: 1
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_revision == github.sha
+    needs: [image, terraform]
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify framework CI for this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
+            --jq '.workflow_runs[0].conclusion' | grep -qx success
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: tested-image
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        with:
+          cosign-release: v2.6.1
+      - name: Publish and sign the tested image by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          COSIGN_PUBLIC_KEY: ${{ secrets.COSIGN_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$COSIGN_PRIVATE_KEY" && test -n "$COSIGN_PUBLIC_KEY" || exit 1
+          printf '%s\n' "$COSIGN_PUBLIC_KEY" > cosign.pub
+          cosign public-key --key env://COSIGN_PRIVATE_KEY | diff -w - cosign.pub
+          docker load -i image.tar
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag aitrust:ci "$repo:$GITHUB_SHA"
+          docker push "$repo:$GITHUB_SHA"
+          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$repo:$GITHUB_SHA")
+          [[ "$ref" == "$repo@sha256:"* ]]
+          cosign sign --yes --tlog-upload=false --key env://COSIGN_PRIVATE_KEY "$ref"
+          cosign verify --key cosign.pub --insecure-ignore-tlog "$ref"
+          echo "Verified $ref" >> "$GITHUB_STEP_SUMMARY"
