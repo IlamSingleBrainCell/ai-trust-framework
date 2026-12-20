@@ -1,4 +1,4 @@
-FROM node:22-slim AS console
+FROM node:25-slim AS console
 WORKDIR /ui
 COPY dashboard/package.json ./
 RUN npm install --ignore-scripts --no-audit --omit=dev
