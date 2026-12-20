@@ -22,16 +22,68 @@ function Costs({rows}) {
       h('tbody',null,rows.map(r=>h('tr',{key:r.day},
         [r.day,r.requests,r.tokens,Number(r.charged_micros)/1000000].map((v,i)=>h('td',{key:i},v)))))));
 }
+const editions={starter:'Community',team:'Professional',enterprise:'Enterprise'};
+function money(invoice) {
+  const format=new Intl.NumberFormat('en',{style:'currency',currency:invoice.currency});
+  const places=format.resolvedOptions().maximumFractionDigits;
+  const digits=invoice.amount_minor.padStart(places+1,'0');
+  return invoice.currency+' '+(places?digits.slice(0,-places)+'.'+digits.slice(-places):digits);
+}
+function Portal({account:a,action,busy,back}) {
+  const expiry=a.trial_active?a.trial_until:a.license_until;
+  const expired=expiry && Date.parse(expiry)<=Date.now();
+  return h(React.Fragment,null,
+    h('div',{className:'line'},h('div',null,h('small',null,'Customer portal'),
+      h('h1',null,a.customer_name||a.workspace)),button('Open workspace',back,{disabled:busy})),
+    h('section',null,h('h2',null,a.trial_active?'Professional trial':editions[a.plan]||a.plan),
+      expiry && h('p',null,(expired?'Expired on ':'Valid until ')+new Date(expiry).toLocaleString()),
+      a.trial_days>0 && h('p',null,'Try Professional workflows and usage limits. Service keys are excluded. Your trial ends automatically.'),
+      h('div',{className:'choices'},
+        a.trial_days>0 && button('Start '+a.trial_days+'-day trial',()=>action('/trial'),{disabled:busy}),
+        a.checkout && ['team','enterprise'].map(plan=>button('Review '+editions[plan]+' checkout',
+          ()=>action('/checkout/'+plan),{key:plan,disabled:busy})))),
+    h('section',null,h('h2',null,'Paid invoices'),
+      !a.invoices.length && h('p',null,'No payments recorded.'),
+      a.invoices.map(i=>h('div',{className:'row',key:i.number},h('strong',null,i.number),
+        h('span',null,editions[i.plan]),h('span',null,i.created.slice(0,10)),h('b',null,money(i)),
+        h('a',{href:'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({...i,workspace:a.workspace},null,2)),
+          download:i.number+'.json'},'Download JSON')))),
+    h('section',null,h('h2',null,'Notifications'),
+      !a.notices.length && h('p',null,'No messages yet.'),
+      a.notices.map(n=>h('div',{className:'row',key:n.id},h('span',null,n.message),
+        h('small',null,n.created.slice(0,10)),n.seen?h('span',null,'Read'):
+          button('Mark read',()=>action('/read/'+n.id),{disabled:busy})))));
+}
 function Admin({config,manager,authenticated,problem}) {
   const [session,setSession] = React.useState(null);
   const [data,setData] = React.useState(null);
   const [message,setMessage] = React.useState(problem);
+  const [account,setAccount] = React.useState(null);
   React.useEffect(()=>{ if(authenticated) load(authenticated); },[]);
   const [secret,setSecret] = React.useState('');
   const [busy,setBusy] = React.useState(false);
   const [pending,setPending] = React.useState(null);
   function reset(){
-    setData(null); setSession(null); setSecret(''); setMessage(''); setPending(null);
+    setAccount(null); setData(null); setSession(null); setSecret(''); setMessage(''); setPending(null);
+  }
+  async function portal(s,path='') {
+    setBusy(true); setMessage(''); setSecret(''); setPending(null);
+    const url='/customer/'+encodeURIComponent(s.workspace);
+    const headers={Authorization:'Bearer '+s.token};
+    try {
+      if(path) {
+        const response=await fetch(url+path,{method:'POST',headers});
+        if(!response.ok) throw new Error();
+        if(path.startsWith('/checkout/')) {
+          location.assign((await response.json()).url);
+          return;
+        }
+      }
+      const result=await fetch(url,{headers});
+      if(!result.ok) throw new Error();
+      setAccount(await result.json()); setSession(s); setData(null);
+    } catch { setMessage('Customer portal request failed. Check access or try again.'); }
+    finally { setBusy(false); }
   }
   async function load(s, path='', body=null) {
     setBusy(true); setMessage(''); setSecret(''); setPending(null);
@@ -49,8 +101,12 @@ function Admin({config,manager,authenticated,problem}) {
         setMessage('Workspace updated');
       }
       const current = await get('','GET');
-      setSession(s); setData(current);
-    } catch(e) { reset(); setMessage(e.message); }
+      setAccount(null); setSession(s); setData(current);
+    } catch(e) {
+      if(!path && e.message==='Access denied') {
+        await portal(s); setMessage('Workspace access denied. Check your subscription or contact support.');
+      } else { reset(); setMessage(e.message); }
+    }
     finally { setBusy(false); }
   }
   async function download() {
@@ -78,10 +134,12 @@ function Admin({config,manager,authenticated,problem}) {
       return;
     }
     if(!next.token) { setMessage('Provide an access token'); return; }
+    if(action==='portal') return portal(next);
     if(action==='create') {
       setBusy(true);
       try {
-        const response=await fetch('/onboard',{method:'POST',headers:{Authorization:'Bearer '+next.token}});
+        const response=await fetch('/onboard',{method:'POST',headers:{Authorization:'Bearer '+next.token,'Content-Type':'application/json'},
+          body:JSON.stringify({name:form.get('customer')?.trim()||null})});
         if(!response.ok) throw new Error();
         next.workspace=(await response.json()).workspace;
       } catch { setMessage('Unable to create workspace. Check permissions or open an existing workspace.'); return; }
@@ -100,17 +158,21 @@ function Admin({config,manager,authenticated,problem}) {
   const top = h('header',null,h('strong',null,config.name+'  /  Administration'),
       session && button('Sign out',reset,{disabled:busy}));
   const notice = h('div',{role:'status'}, busy?'Loading…':message);
+  if(account) return h(React.Fragment,null,top,h('main',null,notice,
+    h(Portal,{account,busy,action:path=>portal(session,path),back:()=>load(session)})));
   if(!data) return h(React.Fragment,null,top,h('main',{className:'login'},h('section',null,
     h('h1',null,'Workspace access'),h('p',null,'Use a workspace administrator token from your identity provider.'),
     h('form',{onSubmit:login},h('label',null,'Workspace ID',h('input',{name:'workspace',required:true,pattern:'[a-z0-9][a-z0-9_\\-]{0,63}'})),
       h('label',null,'Access token',h('input',{name:'token',type:'password',autoComplete:'off'})),
       h('button',{disabled:busy},'Open workspace'),
       manager && h('button',{value:'sso',disabled:busy},'Single sign-on'),
+      h('button',{value:'portal',disabled:busy},'Customer portal'),
+      config.onboarding && h('label',null,'Customer name for registration',h('input',{name:'customer',maxLength:80})),
       config.onboarding && h('button',{value:'create',disabled:busy},'Create Community workspace')),notice)));
   const {policy:p,usage:u,trust:t} = data;
   return h(React.Fragment,null,top,h('main',null,
     h('div',{className:'line'},h('div',null,h('small',null,data.subscription.edition+' / '+(data.subscription.expires?'Expires '+data.subscription.expires.slice(0,10):'Workspace')),
-      h('h1',null,p.workspace),h('code',null,p.organization)),button('Refresh',()=>load(session),{disabled:busy})),
+      h('h1',null,p.workspace),h('code',null,p.organization)),button('Customer portal',()=>portal(session),{disabled:busy}),button('Refresh',()=>load(session),{disabled:busy})),
     notice,
     h('section',{className:'metrics'},
       card('Requests today',u.requests,'of '+p.daily_requests+' · UTC'),

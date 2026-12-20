@@ -16,6 +16,10 @@ def main():
     parser.add_argument("--config", default="config/enterprise.toml")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init")
+    commands.add_parser("customers")
+    notice = commands.add_parser("notify")
+    notice.add_argument("workspace")
+    notice.add_argument("message")
     create = commands.add_parser("create")
     create.add_argument("workspace")
     create.add_argument("--org", required=True)
@@ -43,6 +47,16 @@ def main():
     cfg = load(args.config)
     if args.command == "init":
         db.init()
+    elif args.command == "customers":
+        from .customers import summary
+        print(json.dumps(summary(db),default=str,indent=2))
+    elif args.command == "notify":
+        from .customers import notify
+        if not 1 <= len(args.message.strip()) <= 500 or not args.message.isprintable():
+            parser.error("supply a short plain text message")
+        with db.connect() as conn:
+            notify(conn,args.workspace,args.message)
+            db.log(conn,args.workspace,"platform","notice","sent")
     elif args.command == "create":
         db.create(args.org,args.workspace,args.plan,actor_id(cfg["security"]["issuer"],args.admin),
                   read_json(args.source))

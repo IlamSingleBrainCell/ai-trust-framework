@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .commercial import EDITIONS
+from . import customers
 from ..knowledge import identifier
 from ..modules.data import validate
 from ..security import Forbidden, Unauthorized
@@ -77,9 +78,9 @@ class Store:
 
     def init(self):
         with self.connect() as db:
-            db.execute(SCHEMA)
+            db.execute(SCHEMA + customers.SCHEMA)
 
-    def create(self, org, workspace, plan, actor, docs, *, onboard=False):
+    def create(self, org, workspace, plan, actor, docs, *, onboard=False, customer_name=None):
         if onboard and plan != "starter":
             raise Forbidden("onboarding is Community only")
         if not validate(docs):
@@ -88,6 +89,9 @@ class Store:
             db.execute("INSERT INTO at_spaces(organization,workspace,plan,documents) VALUES(%s,%s,%s,%s)",
                        (identifier(org), identifier(workspace), identifier(plan), Jsonb(docs)))
             db.execute("INSERT INTO at_members VALUES(%s,%s,%s)", (workspace, actor, ["admin","user"] if onboard else ["admin"]))
+            if onboard:
+                db.execute("UPDATE at_spaces SET customer_name=%s WHERE workspace=%s",(customer_name,workspace))
+                customers.notify(db,workspace,"Welcome to your Community workspace.")
             self.log(db, workspace, "platform", "created", plan)
 
     def configure(self, space, plan, enabled):
@@ -105,14 +109,17 @@ class Store:
                    (w, Jsonb(dict(actor=actor, action=action, target=target))))
 
     def policy(self, w, db, lock=False):
-        row = db.execute("""SELECT workspace,organization,version,plan,daily_requests,daily_micros,
-                            workflows,api_keys,license_revision,license_until<=now() AS expired FROM at_spaces s JOIN at_plans p ON p.name=s.plan
+        row = db.execute("""SELECT workspace,organization,version,p.name AS plan,daily_requests,daily_micros,
+                            s.plan<>p.name AS trial,workflows,api_keys AND s.plan=p.name AS api_keys,license_revision,license_until<=now() AS expired FROM at_spaces s JOIN at_plans p ON p.name=CASE
+                            WHEN s.plan='starter' AND license_revision=0 AND trial_until>now()
+                            THEN 'team' ELSE s.plan END
                             WHERE workspace=%s AND enabled""" + (" FOR SHARE" if lock else ""), (w,)).fetchone()
         if not row:
             raise Forbidden("workspace unavailable")
+        trial = row.pop("trial")
         expired = row.pop("expired")
         revision = row.pop("license_revision")
-        if expired or (os.getenv("AITRUST_REQUIRE_LICENSE") == "1" and row["plan"] != "starter" and not revision):
+        if expired or (os.getenv("AITRUST_REQUIRE_LICENSE") == "1" and row["plan"] != "starter" and not revision and not trial):
             raise Forbidden("inactive license")
         return row
 
@@ -198,7 +205,8 @@ class Store:
             keys = db.execute("SELECT id,issued,revoked FROM at_keys WHERE workspace=%s ORDER BY issued DESC", (w,)).fetchall()
             trust = db.execute("""SELECT result FROM at_scores WHERE workspace=%s AND fingerprint=%s
                                 ORDER BY created DESC LIMIT 1""", (w,fingerprint)).fetchone()
-            subscription = db.execute("""SELECT license_revision AS revision,license_until AS expires
+            subscription = db.execute("""SELECT license_revision AS revision,CASE WHEN trial_until>now() AND plan='starter' AND license_revision=0
+                                       THEN trial_until ELSE license_until END AS expires
                                        FROM at_spaces WHERE workspace=%s""",(w,)).fetchone()
             subscription["edition"] = EDITIONS.get(policy["plan"],policy["plan"])
             trend = db.execute("""SELECT day,requests,tokens,micros::text AS charged_micros FROM at_daily
