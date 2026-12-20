@@ -1,5 +1,8 @@
 """Opt-in multi-workspace FastAPI service."""
 from pathlib import Path
+from .commercial import settings,connect_origin,subscribe,evidence
+from fastapi.encoders import jsonable_encoder
+from ..knowledge import identifier
 from typing import Literal
 from ..http_contract import questions
 from fastapi import Depends
@@ -26,8 +29,9 @@ class Membership(BaseModel):
 def application(cfg, store=None, root=Path("dashboard")):
     store = store or Store()
     runtime = Runtime(cfg,store)
-    app = FastAPI(title="AI Trust Enterprise", version="1.9.0", docs_url=None, redoc_url=None)
+    app = FastAPI(title="AI Trust Enterprise", version="2.0.0", docs_url=None, redoc_url=None)
     app.state.runtime = runtime
+    console = settings(cfg["security"]["issuer"])
 
     def error(status):
         async def handle(request, exc):
@@ -43,6 +47,8 @@ def application(cfg, store=None, root=Path("dashboard")):
         response = await next_handler(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+        response.headers["Content-Security-Policy"] += "; connect-src 'self'" + connect_origin(console)
+        response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
@@ -65,6 +71,43 @@ def application(cfg, store=None, root=Path("dashboard")):
         return {"status":"ready"}
 
     protected = [Depends(HTTPBearer(auto_error=False))]
+
+    @app.get("/console-settings")
+    def configuration():
+        return console
+
+    @app.post("/onboard",dependencies=protected,status_code=201)
+    def onboard(request: Request):
+        if not console["onboarding"]:
+            raise Forbidden()
+        header = request.headers.get("Authorization","")
+        if not header.startswith("Bearer "):
+            raise Unauthorized()
+        actor,w,roles = runtime.auth.identity(header[7:])
+        if not {"admin","provision"} <= set(roles):
+            raise Forbidden()
+        identifier(w)
+        try:
+            store.create(actor,w,"starter",actor,
+                         [{"id":"welcome","text":"Welcome to your workspace."}],onboard=True)
+        except psycopg.errors.UniqueViolation:
+            return JSONResponse({"error":409},status_code=409)
+        return {"workspace":w,"edition":"Community"}
+
+    @app.post("/subscriptions",dependencies=protected)
+    def subscription(request: Request):
+        header = request.headers.get("Authorization","")
+        if not header.startswith("Bearer "):
+            raise Unauthorized()
+        return subscribe(store,header[7:],runtime.auth.key)
+
+    @app.get("/admin/{workspace}/evidence",dependencies=protected)
+    def download(workspace: str, request: Request):
+        identity,policy = principal(request,workspace,"evidence")
+        fingerprint = profile(runtime.engine(policy))["fingerprint"]
+        data = evidence(store,workspace,identity[0],fingerprint)
+        return JSONResponse(jsonable_encoder(data),headers={
+            "Content-Disposition":'attachment; filename="workspace-evidence.json"'})
 
     @app.get("/admin/{workspace}",dependencies=protected)
     def overview(workspace: str, request: Request):
@@ -119,6 +162,7 @@ def application(cfg, store=None, root=Path("dashboard")):
         return serve
 
     for route,path in {"/":"admin.html","/admin.js":"admin.js","/style.css":"style.css",
+                       "/oidc.js":"node_modules/oidc-client-ts/dist/browser/oidc-client-ts.min.js",
                        "/admin.css":"admin.css","/react.js":"node_modules/react/umd/react.production.min.js",
                        "/dom.js":"node_modules/react-dom/umd/react-dom.production.min.js"}.items():
         app.add_api_route(route,asset(path),include_in_schema=False)
