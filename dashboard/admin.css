@@ -35,3 +35,19 @@ details p{margin-left:20px}
 .releases h3 span{font-size:14px;color:#566b70;font-weight:400}
 .releases p{margin:4px 0 16px}
 .releases .row{margin-top:auto;padding-bottom:0}
+.builder{width:min(94%,1140px)}
+.builder .line{flex-wrap:wrap}
+.builder label{display:block;font-weight:600}
+.builder input:not([type=checkbox]),.builder select,.builder textarea{display:block;font:inherit;border:1px solid #adbfbe;border-radius:7px;padding:9px;margin:6px 0 12px;width:100%;max-width:100%;background:white;color:#163747}
+.builder textarea{resize:vertical;min-height:78px}
+.workbench{display:grid;grid-template-columns:1.4fr 1fr;align-items:start;gap:18px}
+.workbench>div{min-width:0}
+.node{border:1px solid #c8dcda;border-left:4px solid var(--accent,#126659);background:#f6fbfa;padding:14px 16px;margin:0 0 14px;border-radius:9px;cursor:grab}
+.node button{font-size:13px;padding:6px 10px}
+.node span{color:#476370;font-size:14px}
+.sources{max-height:180px;overflow:auto}
+.sources label{padding:6px 0;font-weight:400}
+.sources input{margin-right:10px}
+.builder pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#133d47;color:#eafffa;padding:16px;border-radius:7px}
+.builder [role=alert]{color:#9a3614}
+@media(max-width:780px){.workbench{grid-template-columns:1fr}.builder section{padding:16px}.builder label{max-width:100%}}

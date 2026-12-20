@@ -1,6 +1,6 @@
 """Opt-in multi-workspace FastAPI service."""
 from pathlib import Path
-from . import customers, market
+from . import customers, market, builder
 from .commercial import settings,connect_origin,subscribe,evidence
 from fastapi.encoders import jsonable_encoder
 from ..knowledge import identifier
@@ -35,7 +35,7 @@ class Membership(BaseModel):
 def application(cfg, store=None, root=Path("dashboard")):
     store = store or Store()
     runtime = Runtime(cfg,store)
-    app = FastAPI(title="AI Trust Enterprise", version="2.2.0", docs_url=None, redoc_url=None)
+    app = FastAPI(title="AI Trust Enterprise", version="2.3.0", docs_url=None, redoc_url=None)
     app.state.runtime = runtime
     console = settings(cfg["security"]["issuer"])
 
@@ -77,6 +77,8 @@ def application(cfg, store=None, root=Path("dashboard")):
         return {"status":"ready"}
 
     protected = [Depends(HTTPBearer(auto_error=False))]
+
+    builder.routes(app,runtime,principal,protected)
 
     @app.get("/console-settings")
     def configuration():
@@ -207,7 +209,7 @@ def application(cfg, store=None, root=Path("dashboard")):
 
     for route,path in {"/":"admin.html","/admin.js":"admin.js","/style.css":"style.css",
                        "/oidc.js":"node_modules/oidc-client-ts/dist/browser/oidc-client-ts.min.js",
-                       "/admin.css":"admin.css","/react.js":"node_modules/react/umd/react.production.min.js",
+                       "/builder.js":"admin.builder.js","/admin.css":"admin.css","/react.js":"node_modules/react/umd/react.production.min.js",
                        "/dom.js":"node_modules/react-dom/umd/react-dom.production.min.js"}.items():
         app.add_api_route(route,asset(path),include_in_schema=False)
     return app

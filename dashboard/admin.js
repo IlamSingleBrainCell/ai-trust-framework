@@ -84,6 +84,7 @@ function Marketplace({items,busy,change,upgrade}) {
     })));
 }
 function Admin({config,manager,authenticated,problem}) {
+  const [building,setBuilding]=React.useState(false);
   const [session,setSession] = React.useState(null);
   const [data,setData] = React.useState(null);
   const [message,setMessage] = React.useState(problem);
@@ -94,6 +95,7 @@ function Admin({config,manager,authenticated,problem}) {
   const [busy,setBusy] = React.useState(false);
   const [pending,setPending] = React.useState(null);
   function reset(){
+    setBuilding(false);
     setItems(null); setAccount(null); setData(null); setSession(null); setSecret(''); setMessage(''); setPending(null);
   }
   async function portal(s,path='') {
@@ -206,6 +208,8 @@ function Admin({config,manager,authenticated,problem}) {
   const top = h('header',null,h('strong',null,config.name+'  /  Administration'),
       session && button('Sign out',reset,{disabled:busy}));
   const notice = h('div',{role:'status'}, busy?'Loading…':message);
+  if(building && session) return h(React.Fragment,null,top,h(Builder,{session,
+    close:()=>{setBuilding(false);load(session);}}));
   if(account) return h(React.Fragment,null,top,h('main',null,notice,
     h(Portal,{account,busy,action:path=>portal(session,path),back:()=>load(session)})));
   if(!data) return h(React.Fragment,null,top,h('main',{className:'login'},h('section',null,
@@ -222,7 +226,8 @@ function Admin({config,manager,authenticated,problem}) {
     h('div',{className:'line'},h('div',null,h('small',null,data.subscription.edition+' / '+(data.subscription.expires?'Expires '+data.subscription.expires.slice(0,10):'Workspace')),
       h('h1',null,p.workspace),h('code',null,p.organization)),button('Customer portal',()=>portal(session),{disabled:busy}),button('Refresh',()=>load(session),{disabled:busy})),
     notice,
-    h('div',{className:'line'},button(items?'Close marketplace':'Browse plugins',
+    h('div',{className:'line'},p.workflows && button('Application builder',
+      ()=>{setSecret('');setPending(null);setBuilding(true);},{disabled:busy}),button(items?'Close marketplace':'Browse plugins',
       ()=>items?setItems(null):market(),{disabled:busy})),
     items && h(Marketplace,{items,busy,change:market,upgrade:()=>portal(session)}),
     h('section',{className:'metrics'},

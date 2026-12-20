@@ -7,7 +7,7 @@ FROM python:3.12-slim AS builder
 WORKDIR /build
 COPY pyproject.toml ./
 COPY aitrust/ aitrust/
-RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir ".[enterprise,operations]"
+RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir ".[enterprise,operations,centre]"
 
 FROM python:3.12-slim
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
