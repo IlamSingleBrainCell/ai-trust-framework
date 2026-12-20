@@ -1,6 +1,14 @@
-# AI Trust Framework 2.0
+# AI Trust Framework 2.1
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 2.1 customer portal
+
+[Customer setup and billing contract](docs/customers.md)
+
+Workspace admins can register a customer name, try Professional, open hosted checkout, download paid invoice records and read notifications. Operators can review workspace status, usage and gross payments by currency.
+
+Back up PostgreSQL and run `python -m aitrust.enterprise init` with schema privileges before deploying V2.1. Trials and checkout default to off.
 
 ## Version 2.0 workspace editions
 

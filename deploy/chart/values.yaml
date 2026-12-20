@@ -2,7 +2,7 @@ enterprise: false
 environment: development
 image:
   repository: ghcr.io/ilamsinglebraincell/ai-trust-framework
-  tag: "2.0.0"
+  tag: "2.1.0"
   digest: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []

@@ -10,6 +10,7 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
+from .customers import notify, receipt
 from ..security import Forbidden, Unauthorized
 from ..security.services import NoRedirect, validate_url
 
@@ -79,6 +80,9 @@ def subscribe(store, token, access_key):
                       WHERE workspace=%s""", (revision,grant["jti"],plan,until,w))
         if plan == "starter" or row["expired"]:
             db.execute("UPDATE at_keys SET revoked=true WHERE workspace=%s",(w,))
+        if "invoice" in grant:
+            receipt(db,w,plan,grant["invoice"])
+        notify(db,w,"Subscription updated to "+EDITIONS[plan]+".")
         store.log(db,w,"billing","subscription",{"revision":revision,"plan":plan})
         return {"status":"applied","edition":EDITIONS[plan]}
 

@@ -1,5 +1,6 @@
 """Opt-in multi-workspace FastAPI service."""
 from pathlib import Path
+from . import customers
 from .commercial import settings,connect_origin,subscribe,evidence
 from fastapi.encoders import jsonable_encoder
 from ..knowledge import identifier
@@ -20,6 +21,11 @@ from .runtime import Runtime
 from .store import Store, Quota, actor_id, key_digest
 
 
+class Registration(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str | None = None
+
+
 class Membership(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     subject: str
@@ -29,7 +35,7 @@ class Membership(BaseModel):
 def application(cfg, store=None, root=Path("dashboard")):
     store = store or Store()
     runtime = Runtime(cfg,store)
-    app = FastAPI(title="AI Trust Enterprise", version="2.0.0", docs_url=None, redoc_url=None)
+    app = FastAPI(title="AI Trust Enterprise", version="2.1.0", docs_url=None, redoc_url=None)
     app.state.runtime = runtime
     console = settings(cfg["security"]["issuer"])
 
@@ -77,7 +83,8 @@ def application(cfg, store=None, root=Path("dashboard")):
         return console
 
     @app.post("/onboard",dependencies=protected,status_code=201)
-    def onboard(request: Request):
+    def onboard(request: Request, registration: Registration | None = None):
+        name = registration.name if registration else None
         if not console["onboarding"]:
             raise Forbidden()
         header = request.headers.get("Authorization","")
@@ -87,12 +94,39 @@ def application(cfg, store=None, root=Path("dashboard")):
         if not {"admin","provision"} <= set(roles):
             raise Forbidden()
         identifier(w)
+        if name is not None and (not name.strip() or len(name)>80 or not name.isprintable()):
+            raise ValueError("invalid customer name")
         try:
             store.create(actor,w,"starter",actor,
-                         [{"id":"welcome","text":"Welcome to your workspace."}],onboard=True)
+                         [{"id":"welcome","text":"Welcome to your workspace."}],onboard=True,customer_name=name)
         except psycopg.errors.UniqueViolation:
             return JSONResponse({"error":409},status_code=409)
         return {"workspace":w,"edition":"Community"}
+
+    def billing_identity(request):
+        header = request.headers.get("Authorization","")
+        if not header.startswith("Bearer "):
+            raise Unauthorized()
+        return runtime.auth.identity(header[7:])
+
+    @app.get("/customer/{workspace}",dependencies=protected)
+    def account(workspace: str, request: Request):
+        return customers.portal(store,workspace,billing_identity(request))
+
+    @app.post("/customer/{workspace}/trial",dependencies=protected)
+    def trial(workspace: str, request: Request):
+        return customers.start_trial(store,workspace,billing_identity(request))
+
+    @app.post("/customer/{workspace}/checkout/{plan}",dependencies=protected)
+    def checkout(workspace: str, plan: Literal["team","enterprise"], request: Request):
+        return customers.checkout(store,workspace,billing_identity(request),plan)
+
+    @app.post("/customer/{workspace}/read/{notice}",dependencies=protected)
+    def read(workspace: str, notice: int, request: Request):
+        with store.connect() as db:
+            customers.customer(db,workspace,billing_identity(request))
+            db.execute("UPDATE at_notices SET seen=true WHERE workspace=%s AND id=%s",(workspace,notice))
+        return {"ok":True}
 
     @app.post("/subscriptions",dependencies=protected)
     def subscription(request: Request):

@@ -195,6 +195,49 @@ class Enterprise(unittest.TestCase):
         self.store.configure(self.w,"starter",True)
         self.assertIsNone(self.client.get(self.admin,headers=self.auth).json()["trust"])
 
+    def test_customer_trial(self):
+        url = "/customer/"+self.w
+        self.store.configure(self.w,"starter",True)
+        self.assertEqual(self.client.get(url,headers=self.grant(["user"])).status_code,403)
+        self.assertEqual(self.client.get(url,headers=self.token(tenant=self.other)).status_code,403)
+        self.assertEqual(self.client.post(url+"/trial",headers=self.auth).status_code,403)
+        with patch.dict(os.environ,AITRUST_TRIAL_DAYS="7",AITRUST_REQUIRE_LICENSE="1"):
+            def activate(_):
+                return self.client.post(url+"/trial",headers=self.auth).status_code
+            with ThreadPoolExecutor(2) as pool:
+                self.assertEqual(sorted(pool.map(activate,range(2))),[200,403])
+            policy = self.client.get(self.admin,headers=self.auth).json()["policy"]
+            self.assertEqual(policy["plan"],"team")
+            self.assertTrue(policy["workflows"])
+            self.assertFalse(policy["api_keys"])
+            notice = self.client.get(url,headers=self.auth).json()["notices"][0]
+            self.assertFalse(notice["seen"])
+            self.client.post(url+"/read/"+str(notice["id"]),headers=self.auth)
+            self.assertTrue(self.client.get(url,headers=self.auth).json()["notices"][0]["seen"])
+            with self.store.connect() as db:
+                db.execute("UPDATE at_spaces SET trial_until=now() WHERE workspace=%s",(self.w,))
+            self.assertEqual(self.client.get(self.admin,headers=self.auth).json()["policy"]["plan"],"starter")
+            self.assertEqual(activate(None),403)
+        self.store.configure(self.w,"starter",False)
+        self.assertEqual(self.client.get(url,headers=self.auth).status_code,403)
+
+    def test_hosted_checkout(self):
+        url = "/customer/"+self.w+"/checkout/enterprise"
+        with patch.dict(os.environ,AITRUST_CHECKOUT_URL="https://adapter.example/session",
+                        AITRUST_CHECKOUT_ORIGIN="https://pay.example",AITRUST_CHECKOUT_TOKEN="private"):
+            with patch("aitrust.enterprise.customers.exchange") as adapter:
+                self.assertEqual(self.client.post(url,headers=self.token(roles=["user"])).status_code,403)
+                adapter.assert_not_called()
+                for bad in ["javascript:alert(1)","https://pay.example.evil/","https://pay.example@evil/"]:
+                    adapter.return_value = {"url":bad}
+                    self.assertEqual(self.client.post(url,headers=self.auth).status_code,503)
+                adapter.return_value = {"url":"https://pay.example/session/123"}
+                response = self.client.post(url,headers=self.auth)
+                self.assertEqual(response.json(),adapter.return_value)
+                self.assertEqual(adapter.call_args.args[2],dict(workspace=self.w,organization="north",
+                                                              plan="enterprise",revision=0))
+                self.assertEqual(self.client.get(self.admin,headers=self.auth).json()["policy"]["plan"],"team")
+
     def test_licensing(self):
         from cryptography.hazmat.primitives.asymmetric import rsa
         from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -213,7 +256,18 @@ class Enterprise(unittest.TestCase):
             self.assertEqual(self.client.post("/subscriptions",headers=self.auth).status_code,401)
             self.assertEqual(send(exp=now-10).status_code,401)
             self.assertEqual(send(org="south").status_code,403)
-            self.assertEqual(send().json()["edition"],"Enterprise")
+            invoice = dict(number="INV-"+self.w,amount_minor=4200,currency="USD")
+            self.assertEqual(send(invoice=dict(invoice,amount_minor=-1)).status_code,400)
+            self.assertEqual(self.client.get(self.admin,headers=self.auth).status_code,403)
+            self.assertEqual(send(invoice=invoice).json()["edition"],"Enterprise")
+            self.assertEqual(send(invoice=invoice,revision=3,jti="event3").status_code,403)
+            from aitrust.enterprise.customers import summary
+            self.assertTrue(any(r["currency"]=="USD" and int(r["amount_minor"])>=4200
+                                for r in summary(self.store)["gross_payments"]))
+            portal = "/customer/"+self.w
+            self.assertEqual(self.client.get(portal,headers=self.auth).json()["invoices"][0]["amount_minor"],"4200")
+            other = self.client.get("/customer/"+self.other,headers=self.token(tenant=self.other))
+            self.assertEqual(other.json()["invoices"],[])
             self.assertEqual(send().json()["status"],"duplicate")
             self.assertEqual(send(revision=1).status_code,403)
             self.assertEqual(send(jti="conflict").status_code,403)
@@ -223,6 +277,7 @@ class Enterprise(unittest.TestCase):
             with self.store.connect() as db:
                 db.execute("UPDATE at_spaces SET license_until=now() WHERE workspace=%s",(self.w,))
             self.assertEqual(self.client.get(self.admin,headers=self.auth).status_code,403)
+            self.assertEqual(self.client.get(portal,headers=self.auth).status_code,200)
             self.assertEqual(send(plan="starter",revision=3,jti="cancel").status_code,200)
             overview = self.client.get(self.admin,headers=self.auth).json()
             self.assertTrue(overview["keys"][0]["revoked"])
@@ -238,7 +293,8 @@ class Enterprise(unittest.TestCase):
             client = TestClient(application(self.cfg,self.store))
         self.assertEqual(client.get("/console-settings").json()["name"],"Trial")
         self.assertEqual(client.post("/onboard",headers=self.auth).status_code,403)
-        self.assertEqual(client.post("/onboard",headers=headers).json()["workspace"],tenant)
+        self.assertEqual(client.post("/onboard",headers=headers,json={"name":"Acme"}).json()["workspace"],tenant)
+        self.assertEqual(client.get("/customer/"+tenant,headers=headers).json()["customer_name"],"Acme")
         self.assertEqual(client.post("/onboard",headers=headers).status_code,409)
         self.assertEqual(client.get("/admin/"+tenant,headers=headers).json()["policy"]["plan"],"starter")
 
@@ -294,7 +350,49 @@ class Enterprise(unittest.TestCase):
         print("Workspace read p95 seconds", times[18])
         self.assertLess(times[18],10)
 
+    def simulate_payment(self):
+        """Exercise real HTTP checkout and signed settlement without a payment account."""
+        from http.server import HTTPServer, BaseHTTPRequestHandler
+        from threading import Thread
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        calls = []
+        class Adapter(BaseHTTPRequestHandler):
+            def do_POST(self):
+                calls.append((self.headers["Authorization"],self.headers["Idempotency-Key"],
+                              json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"url":"https://pay.example/order"}')
+
+        key = rsa.generate_private_key(public_exponent=65537,key_size=2048)
+        pem = key.public_key().public_bytes(Encoding.PEM,PublicFormat.SubjectPublicKeyInfo)
+        with HTTPServer(("127.0.0.1",0),Adapter) as server, patch.dict(
+                os.environ,AITRUST_CHECKOUT_TOKEN="sandbox",AITRUST_CHECKOUT_ORIGIN="https://pay.example",
+                AITRUST_CHECKOUT_URL=f"http://127.0.0.1:{server.server_port}/checkout",
+                AITRUST_LICENSE_ISSUER="sandbox",AITRUST_LICENSE_PUBLIC_KEY=pem.decode()):
+            Thread(target=server.serve_forever,daemon=True).start()
+            try:
+                url = "/customer/"+self.w+"/checkout/enterprise"
+                response = self.client.post(url,headers=self.auth)
+                self.assertEqual(response.json(),{"url":"https://pay.example/order"})
+            finally:
+                server.shutdown()
+            auth,request_id,order = calls[0]
+            self.assertEqual(auth,"Bearer sandbox")
+            self.assertEqual(request_id,self.w+":enterprise:0")
+            now = int(time.time())
+            grant = dict(iss="sandbox",aud="aitrust-subscriptions",sub=order["workspace"],
+                         org=order["organization"],plan=order["plan"],revision=order["revision"]+1,
+                         jti="paid-"+self.w,iat=now,exp=now+600,
+                         invoice=dict(number="INV-01",currency="USD",amount_minor=12500))
+            token = self.jwt.encode(grant,key,algorithm="RS256",headers={"typ":"aitrust-license+jwt"})
+            for status in ["applied","duplicate"]:
+                response = self.client.post("/subscriptions",headers={"Authorization":"Bearer "+token})
+                self.assertEqual(response.json()["status"],status)
+
     def test_browser(self):
+        self.simulate_payment()
         import shutil
         from playwright.sync_api import sync_playwright
         proc = subprocess.Popen([sys.executable,"-m","aitrust.enterprise","serve"],
@@ -315,6 +413,16 @@ class Enterprise(unittest.TestCase):
                 page.get_by_text("Single sign-on").wait_for()
                 page.get_by_label("Workspace ID").fill(self.w)
                 page.get_by_label("Access token").fill(self.auth["Authorization"][7:])
+                page.get_by_text("Open workspace").click()
+                page.get_by_role("button",name="Customer portal").click()
+                page.get_by_text("Paid invoices").wait_for()
+                page.get_by_text("USD 125.00").wait_for()
+                with page.expect_download() as invoice:
+                    page.get_by_text("Download JSON").click()
+                record = json.loads(invoice.value.path().read_text())
+                self.assertEqual(record["workspace"],self.w)
+                self.assertEqual(record["number"],"INV-01")
+                self.assertEqual(record["plan"],"enterprise")
                 page.get_by_text("Open workspace").click()
                 page.get_by_text("Issue key").click()
                 page.get_by_text("Rotate",exact=True).wait_for()
