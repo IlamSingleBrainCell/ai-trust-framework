@@ -1,0 +1,104 @@
+"""Opt-in multi-workspace FastAPI service."""
+from pathlib import Path
+
+import psycopg
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ConfigDict
+
+from ..assurance import profile
+from ..security import Forbidden, Unauthorized, Unavailable, ROLES
+from .runtime import Runtime
+from .store import Store, Quota, actor_id, key_digest
+
+
+class Membership(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    subject: str
+    roles: list[str]
+
+
+def application(cfg, store=None, root=Path("dashboard")):
+    store = store or Store()
+    runtime = Runtime(cfg,store)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.runtime = runtime
+
+    def error(status):
+        async def handle(request, exc):
+            return JSONResponse({"error":status}, status_code=status)
+        return handle
+
+    for exc,status in [(Forbidden,403),(Unauthorized,401),(Quota,429),(Unavailable,503),
+                       (psycopg.Error,503),(ValueError,400),(KeyError,400),(RequestValidationError,400)]:
+        app.add_exception_handler(exc,error(status))
+
+    @app.middleware("http")
+    async def headers(request, next_handler):
+        response = await next_handler(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    def principal(request, w, action):
+        header = request.headers.get("Authorization","")
+        if not header.startswith("Bearer "):
+            raise Unauthorized()
+        token = header[7:]
+        identity = (None,w,key_digest(token)) if token.startswith("atk_") else runtime.auth.identity(token)
+        return store.authorize(w, identity, ROLES.get(action,"admin"), action)
+
+    @app.get("/livez")
+    def live():
+        return {"status":"live"}
+
+    @app.get("/readyz")
+    def ready():
+        with store.connect() as db:
+            db.execute("SELECT 1 FROM at_spaces LIMIT 1")
+        return {"status":"ready"}
+
+    @app.get("/admin/{workspace}")
+    def overview(workspace: str, request: Request):
+        identity, policy = principal(request,workspace,"overview")
+        result = store.overview(workspace,profile(runtime.engine(policy))["fingerprint"])
+        result["actor"] = identity[0]
+        return result
+
+    @app.put("/admin/{workspace}/members")
+    def members(workspace: str, request: Request, body: Membership):
+        identity,_ = principal(request,workspace,"members")
+        target = actor_id(cfg["security"]["issuer"],body.subject)
+        store.member(workspace,identity[0],target,body.roles)
+        return {"actor":target}
+
+    @app.post("/admin/{workspace}/keys/{operation}")
+    def keys(workspace: str, operation: str, request: Request, key_id: str | None = None):
+        identity,_ = principal(request,workspace,"keys")
+        return store.key(workspace,identity[0],operation,key_id)
+
+    @app.post("/v1/{workspace}/{action}")
+    def execute(workspace: str, action: str, request: Request, body: dict):
+        if action not in ("ask","start","approve","reject","status"):
+            raise ValueError("unknown action")
+        kind = "tool" if action == "ask" and body.get("tool") is not None else action
+        if action in ("ask","start") and not isinstance(body.get("question"),str):
+            raise ValueError("missing question")
+        identity, policy = principal(request,workspace,kind)
+        engine = runtime.engine(policy)
+        with engine.ops.parent(request.headers.get("traceparent")):
+            result = engine.security._request(lambda: identity,action,body)
+        return JSONResponse(result,status_code=503 if result["status"] == "error" else 200)
+
+    def asset(path):
+        def serve():
+            return FileResponse(root/path)
+        return serve
+
+    for route,path in {"/":"admin.html","/admin.js":"admin.js","/style.css":"style.css",
+                       "/admin.css":"admin.css","/react.js":"node_modules/react/umd/react.production.min.js",
+                       "/dom.js":"node_modules/react-dom/umd/react-dom.production.min.js"}.items():
+        app.add_api_route(route,asset(path))
+    return app

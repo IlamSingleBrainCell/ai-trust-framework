@@ -38,11 +38,14 @@ class Budget:
             db.execute("""CREATE TABLE IF NOT EXISTS spend(
                 tenant TEXT, day TEXT, amount INTEGER NOT NULL, PRIMARY KEY(tenant,day))""")
 
-    def reserve(self, route, question, docs):
+    def estimate(self, route, question, docs):
         prompt = json.dumps({"question": question, "evidence": docs}, ensure_ascii=False)
         # One token per UTF-8 byte plus framing headroom and the route output cap.
         incoming = len((SYSTEM + prompt).encode()) + 512
-        amount = micros(price(route, incoming, self.maximum))
+        return micros(price(route, incoming, self.maximum))
+
+    def reserve(self, route, question, docs):
+        amount = self.estimate(route, question, docs)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             day = today()

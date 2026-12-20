@@ -1,0 +1,17 @@
+[security]
+enabled = true
+issuer = "https://identity.example.invalid/"
+audience = "ai-trust"
+# Optional full endpoints. Use trusted private networks and TLS.
+# opa_url = "http://127.0.0.1:8181/v1/data/aitrust/allow"
+# presidio_url = "http://127.0.0.1:5002/analyze"
+# vault_url = "https://vault.example.invalid/v1/secret/data/aitrust"
+
+[workflow]
+plan = "workflows/support.toml"
+journal = "runtime/secure.sqlite"
+allowed = ["research", "review", "compose"]
+
+[operations]
+# Additional process guard per cached workspace. Plan quotas are enforced in PostgreSQL.
+max_requests = 1000000

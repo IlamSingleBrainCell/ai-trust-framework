@@ -55,7 +55,7 @@ class Workflow:
         self.steps = self.plan["steps"]
         self.connectors = self.plan.get("connectors", {})
         self.tenant = identifier(engine.cfg["knowledge"]["tenant"])
-        self.journal = Journal(self.cfg["journal"], self.tenant, engine.security.cipher)
+        self.journal = getattr(engine, "journal", None) or Journal(self.cfg["journal"], self.tenant, engine.security.cipher)
 
     def fingerprint(self):
         return profile(self.engine)["fingerprint"]

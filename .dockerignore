@@ -24,3 +24,4 @@
 !aitrust/centre/**
 !aitrust/operations/**
 !pyproject.toml
+!aitrust/enterprise/**
