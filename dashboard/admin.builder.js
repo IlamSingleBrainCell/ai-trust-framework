@@ -67,13 +67,15 @@ function Builder({session,close}) {
   const issue=!valid?'Place Research directly before Review, then optionally Compose.':
     draft.steps.some(s=>s.template.split('{input}').length!==2||/[{}]/.test(s.template.replace('{input}','')))?
       'Use exactly one {input} placeholder per prompt.':
-    !draft.sources.length?'Select at least one source.':!draft.name.trim()?'Enter an application name.':'';
+    !draft.sources.length?'Select at least one source.':
+    !Number.isInteger(draft.limit)||draft.limit<1||draft.limit>studio.limit?'Choose a passage limit between 1 and '+studio.limit+'.':
+    !draft.name.trim()?'Enter an application name.':'';
   const saved=version>0&&!dirty;
   const labels={research:'Research',review:'Review',compose:'Compose',prompt:'Prompt'};
   const help={research:'Retrieve matching workspace passages.',review:'Check sources and append references.',
     compose:'Format the reviewed answer as a support reply.'};
   const live=studio.live_app;
-  const action=live && version<live?'Roll back to revision '+version:'Publish revision '+version;
+  const action=!version?'Publish':live && version<live?'Roll back to revision '+version:'Publish revision '+version;
   const canRelease=saved && review?.report?.ready && !review.report.demo && version!==live;
   return h('main',{className:'builder'},
     h('div',{className:'line'},h('div',null,h('small',null,session.workspace+' / '+(live?'Live revision '+live:'Unpublished')),
@@ -100,8 +102,8 @@ function Builder({session,close}) {
                   {'aria-label':'Remove step '+(i+1)}))),
             s.agent==='prompt'?h('textarea',{'aria-label':'Prompt '+(i+1),maxLength:512,value:s.template,
               onChange:e=>edit({steps:draft.steps.map((x,j)=>i===j?{...x,template:e.target.value}:x)})}):h('span',null,help[s.agent]))),
-          h('div',{className:'choices'},button('Add prompt',()=>edit({steps:[...draft.steps,step('prompt')]}),{disabled:draft.steps.length>=8}),
-            !agents.includes('compose')&&button('Add compose',()=>edit({steps:[...draft.steps,step('compose')]}),{disabled:draft.steps.length>=8}),
+          h('div',{className:'choices'},button('Add prompt',()=>edit({steps:[...draft.steps,step('prompt')]}),{disabled:draft.steps.length>=studio.max_steps}),
+            studio.compose&&!agents.includes('compose')&&button('Add compose',()=>edit({steps:[...draft.steps,step('compose')]}),{disabled:draft.steps.length>=studio.max_steps}),
             button('Use workspace template',()=>edit({steps:template(studio).steps}))),
           issue&&h('p',{role:'alert'},issue)),
         h('div',null,h('section',null,h('h2',null,'Knowledge'),

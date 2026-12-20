@@ -62,7 +62,8 @@ class Application:
         engine.adapters = dict(base.adapters,data=lambda _:subset)
         self.cfg["retrieval"]["top_k"] = spec["limit"]
         self.cfg["application"] = {"revision":revision,"definition":digest(spec),"schema":1}
-        self.steps = copy.deepcopy(spec["steps"])
+        self.spec = copy.deepcopy(spec)
+        self.steps = self.spec["steps"]
         self.fingerprint = profile(self)["fingerprint"]
 
     def research(self, question, tool=None):

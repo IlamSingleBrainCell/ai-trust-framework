@@ -1,6 +1,14 @@
-# AI Trust Framework 2.2
+# AI Trust Framework 2.3
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 2.3 visual application builder
+
+[Build, test and release an application](docs/builder.md) · [Trust Centre](docs/centre.md) · [Enterprise console](docs/enterprise.md)
+
+Open **Application builder** in a workflow-enabled workspace. Arrange approved agents, version prompts, select knowledge sources and try saved revisions in the playground. Publish or roll back only after a matching Trust Centre review passes.
+
+Back up PostgreSQL and run `python -m aitrust.enterprise init` with schema privileges before upgrading. Existing applications and API routes continue to work independently of the new application endpoint.
 
 ## Version 2.2 plugin marketplace
 

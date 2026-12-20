@@ -84,11 +84,15 @@ def routes(app, runtime, principal, protected):
             history = db.execute("""SELECT revision,created,spec->>'name' AS name FROM at_apps
                                   WHERE workspace=%s ORDER BY revision DESC""",(workspace,)).fetchall()
             cfg = base.cfg
+            workflow = cfg["workflow"]
+            if not workflow["plan"] or workflow["definition"].get("connectors"):
+                raise Forbidden("requires a local workflow")
             docs = base.adapters["data"](cfg["retrieval"]["source"])
             return dict(state,history=history,sources=[d["id"] for d in docs],
                         limit=cfg["retrieval"]["top_k"],managed=bool(base.router),
                         plugins=list(cfg["enterprise"].get("plugins",{})),
-                        agents=[s["agent"] for s in cfg["workflow"]["definition"]["steps"]])
+                        max_steps=min(workflow["max_steps"],8),compose="compose" in workflow["allowed"],
+                        agents=[s["agent"] for s in workflow["definition"]["steps"]])
 
     @app.post(prefix,dependencies=protected,status_code=201)
     def save(workspace: str, request: Request, body: Save):
@@ -110,9 +114,7 @@ def routes(app, runtime, principal, protected):
         with store.connect() as db:
             _,base = access(request,workspace,db)
             item = revision(db,base,number)
-            spec = db.execute("SELECT spec FROM at_apps WHERE workspace=%s AND revision=%s",
-                              (workspace,number)).fetchone()["spec"]
-            return dict(spec=spec,fingerprint=item.fingerprint,report=report(db,workspace,item))
+            return dict(spec=item.spec,fingerprint=item.fingerprint,report=report(db,workspace,item))
 
     @app.post(prefix+"/{number}/preview",dependencies=protected)
     def preview(workspace: str, number: int, request: Request, body: Question):
