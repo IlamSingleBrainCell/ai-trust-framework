@@ -1,8 +1,11 @@
+import json
 import time
 import uuid
 from threading import RLock
 from .plugins import Registry
 from .modules.data import validate
+from .modules.gateway.managed import Unavailable, usage
+from .providers import credential
 
 
 class Engine:
@@ -15,6 +18,12 @@ class Engine:
         self.retrieval = self.selected["retrieval"]
         if set(cfg["policy"]["tools"]) - self.reg.tools.keys():
             raise ValueError("unregistered tool")
+        managed = self.selected["gateway"] == "managed"
+        if managed != (self.model == "managed"):
+            raise ValueError("select managed for both model.provider and modules.gateway")
+        self.router = self.adapters["gateway"](cfg["routing"]) if managed else None
+        if not managed and cfg.get("routing", {}).get("routes"):
+            raise ValueError("routes require the managed gateway")
         self.requests = self.remote_calls = 0
         self.lock = RLock()
 
@@ -24,6 +33,9 @@ class Engine:
 
     def check(self):
         self.retrieve("check")
+        if self.router:
+            for route in self.router.routes.values():
+                credential(route)
         return self.adapters["infrastructure"](self.cfg)
 
     def run(self, question, tool=None):
@@ -31,6 +43,7 @@ class Engine:
             start = time.monotonic()
             self.requests += 1
             self.route = []
+            self.attempts = []
             try:
                 result = self._execute(question, tool)
             except Exception:
@@ -40,6 +53,9 @@ class Engine:
                 result["trace"], result["status"], self.model, start, self.remote_calls
             )
             event["route"] = self.route
+            if self.router:
+                event["attempts"] = self.attempts
+                result["attempts"] = self.attempts
             self.adapters["storage"](self.cfg["operations"]["audit"], event)
             return result
 
@@ -57,6 +73,26 @@ class Engine:
             if not docs and p["require_sources"]:
                 return {"status": "abstain", "reason": "no_sources"}
 
+            def managed_call(name):
+                route = self.router.routes[name]
+                if not a["finops"]("remote_calls", self.remote_calls, ops):
+                    raise BudgetExceeded
+                credential(route)
+                self.remote_calls += 1
+                self.route.append(name)
+                entry = {"route": name, "provider": route["provider"],
+                         "status": "error", **usage(route, None, None)}
+                self.attempts.append(entry)
+
+                def record(incoming, outgoing):
+                    entry.update(usage(route, incoming, outgoing))
+
+                settings = dict(self.cfg["model"], route=route, record_usage=record,
+                                max_tokens=self.router.cfg["max_tokens"])
+                value = a["serving"](a["models"], question, docs, settings)
+                entry["status"] = "received"
+                return value
+
             def call(name):
                 if name not in (self.model, "extractive"):
                     raise ValueError("unapproved route")
@@ -71,7 +107,13 @@ class Engine:
                 answer = a["tools"](self.reg.tools[tool], question, docs)
             else:
                 try:
-                    answer = a["gateway"](call, self.model)
+                    if self.router:
+                        chars = len(question) + len(json.dumps(docs, ensure_ascii=False))
+                        answer = self.router.dispatch(managed_call, max(1, (chars + 3) // 4))
+                    else:
+                        answer = a["gateway"](call, self.model)
+                except Unavailable:
+                    return {"status": "error", "reason": "gateway_unavailable"}
                 except BudgetExceeded:
                     return {"status": "blocked", "reason": "model_budget"}
                 if not a["validation"](answer, docs):

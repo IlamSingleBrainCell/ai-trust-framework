@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from . import Engine, load
 from .api import server
+from .modules.finops.report import events, summarize
 from .assurance import profile, review
 
 
@@ -16,6 +17,7 @@ def main():
     commands.add_parser("serve")
     commands.add_parser("check")
     commands.add_parser("modules")
+    commands.add_parser("usage")
     evaluate = commands.add_parser("evaluate")
     evaluate.add_argument("--dataset", type=Path, default=Path("knowledge/evaluation.json"))
     gate = commands.add_parser("gate")
@@ -24,6 +26,10 @@ def main():
     args = parser.parse_args()
     try:
         engine = Engine(load(args.config))
+        if args.command == "usage":
+            records = events(engine.cfg["operations"]["audit"], engine.selected["storage"])
+            print(json.dumps(summarize(records), indent=2))
+            return 0
         if args.command == "modules":
             print(json.dumps(profile(engine), indent=2))
             return 0

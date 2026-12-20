@@ -3,6 +3,7 @@ import os
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 
+from .providers import generate
 from .modules import MODULES
 from .modules.models import extractive, first
 from .modules.retrieval import keyword, jaccard, tokens
@@ -34,7 +35,7 @@ def chat(question, docs, model):
 class Registry:
     """Register trusted Python functions explicitly in the host application."""
     def __init__(self):
-        self.models = {"extractive": extractive, "chat": chat, "first": first}
+        self.models = {"extractive": extractive, "chat": chat, "first": first, "managed": generate}
         self.retrievers = {"keyword": keyword, "jaccard": jaccard}
         self.tools = {"lookup": lookup}
 

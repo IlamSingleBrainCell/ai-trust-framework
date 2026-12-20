@@ -1,4 +1,5 @@
 from urllib.error import URLError
+from .managed import Router
 
 
 def direct(call, primary):
@@ -14,4 +15,4 @@ def local_fallback(call, primary):
         return call("extractive")
 
 
-ADAPTERS = {"direct": direct, "local_fallback": local_fallback}
+ADAPTERS = {"direct": direct, "local_fallback": local_fallback, "managed": Router}

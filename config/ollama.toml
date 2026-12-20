@@ -1,0 +1,19 @@
+[model]
+provider = "managed"
+name = "local-ollama"
+
+[modules]
+gateway = "managed"
+
+[operations]
+max_remote_calls = 10
+
+[routing]
+strategy = "priority"
+max_attempts = 2
+
+[[routing.routes]]
+id = "local"
+provider = "ollama"
+name = "llama3.2"
+endpoint = "http://127.0.0.1:11434/api/chat"

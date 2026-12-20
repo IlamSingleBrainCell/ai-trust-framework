@@ -11,3 +11,5 @@
 !aitrust/modules/**
 !knowledge/evaluation.json
 !config/strict.toml
+!aitrust/providers/**
+!config/ollama.toml

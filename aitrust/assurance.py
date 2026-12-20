@@ -39,7 +39,9 @@ def profile(engine, mapping="trust/modules.json", catalog="trust/controls.json")
     cfg["retrieval"]["source"] = hashlib.sha256(cfg["retrieval"]["source"].read_bytes()).hexdigest()
     cfg["operations"]["audit"] = cfg["operations"]["audit"].name
     signature = json.dumps([cfg, controls, rows], sort_keys=True).encode()
-    return {"fingerprint": hashlib.sha256(signature).hexdigest(),
+    routes = [{"id": item["id"], "provider": item["provider"], "model": item["name"]}
+              for item in cfg.get("routing", {}).get("routes", [])]
+    return {"fingerprint": hashlib.sha256(signature).hexdigest(), "routes": routes,
             "modules": {area: {"adapter": name, "controls": controls[area]}
                         for area, name in engine.selected.items()}}
 

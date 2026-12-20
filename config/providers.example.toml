@@ -1,0 +1,73 @@
+# Copy to config/local.toml. Delete every route you have not approved.
+# Replace placeholders, set the corresponding environment variables and only
+# then raise max_remote_calls. Zero prevents all model calls.
+[model]
+provider = "managed"
+name = "reviewed-pool"
+timeout_seconds = 15
+
+[modules]
+gateway = "managed"
+
+[operations]
+max_remote_calls = 0
+
+[routing]
+strategy = "priority"
+max_attempts = 3
+failure_threshold = 3
+cooldown_seconds = 30
+backoff_ms = 200
+requests_per_minute = 30
+max_tokens = 512
+
+[[routing.routes]]
+id = "primary"
+provider = "openai"
+name = "replace-model"
+endpoint = "https://api.openai.com/v1/chat/completions"
+key_env = "OPENAI_API_KEY"
+# For cost routing, add both verified USD prices to EVERY route.
+# input_usd_per_million = 1.0
+# output_usd_per_million = 4.0
+
+[[routing.routes]]
+id = "claude"
+provider = "anthropic"
+name = "replace-model"
+endpoint = "https://api.anthropic.com/v1/messages"
+key_env = "ANTHROPIC_API_KEY"
+
+[[routing.routes]]
+id = "google"
+provider = "gemini"
+name = "replace-model"
+endpoint = "https://generativelanguage.googleapis.com/v1beta/models"
+key_env = "GEMINI_API_KEY"
+
+[[routing.routes]]
+id = "mistral"
+provider = "mistral"
+name = "replace-model"
+endpoint = "https://api.mistral.ai/openai/v1/chat/completions"
+key_env = "MISTRAL_API_KEY"
+
+[[routing.routes]]
+id = "azure"
+provider = "azure_openai"
+name = "replace-deployment"
+endpoint = "https://replace-resource.openai.azure.com/openai/v1/chat/completions"
+key_env = "AZURE_OPENAI_API_KEY"
+
+[[routing.routes]]
+id = "ollama"
+provider = "ollama"
+name = "replace-model"
+endpoint = "http://127.0.0.1:11434/api/chat"
+
+[[routing.routes]]
+id = "custom"
+provider = "custom"
+name = "replace-model"
+endpoint = "http://127.0.0.1:8000/v1/chat/completions"
+key_env = "AI_MODEL_KEY"
