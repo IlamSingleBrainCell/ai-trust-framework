@@ -21,3 +21,4 @@
 !workflows/
 !workflows/support.toml
 !aitrust/security/**
+!aitrust/centre/**
