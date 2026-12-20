@@ -1,0 +1,9 @@
+{
+  "id": "primary-model",
+  "version": "1.0.0",
+  "description": "Use only the primary model approved by the deployment operator.",
+  "kind": "route",
+  "adapter": "primary",
+  "tier": "team",
+  "requires": {}
+}

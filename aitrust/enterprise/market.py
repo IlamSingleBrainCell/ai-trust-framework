@@ -56,8 +56,24 @@ def access(releases, disabled, policy):
     return "available"
 
 
+def usage(db):
+    """Count direct workspace pins by release and stored subscription plan."""
+    return db.execute("""SELECT release.value AS ref,plan,count(*) AS installations
+        FROM at_spaces CROSS JOIN LATERAL jsonb_each_text(plugins) AS release
+        GROUP BY release.value,plan ORDER BY release.value,plan""").fetchall()
+
+
 def active(db, roots, policy):
-    entries, disabled = catalog(db)
+    # Read only installed releases and their exact transitive pins in one snapshot.
+    rows = db.execute("""WITH RECURSIVE pinned(ref,manifest,enabled) AS (
+        SELECT ref,manifest,enabled FROM at_catalog WHERE ref=ANY(%s)
+        UNION
+        SELECT c.ref,c.manifest,c.enabled FROM pinned AS p
+        CROSS JOIN LATERAL jsonb_each_text(p.manifest->'requires') AS d
+        JOIN at_catalog c ON c.ref=d.key || '@' || d.value
+    ) SELECT * FROM pinned""",(list(roots.values()),)).fetchall()
+    entries = {r["ref"]:r["manifest"] for r in rows}
+    disabled = {r["ref"] for r in rows if not r["enabled"]}
     enabled = [ref for ref in roots.values()
                if access(resolve(entries,[ref]),disabled,policy)=="available"]
     return resolve(entries,enabled)
@@ -93,7 +109,7 @@ def change(store,cfg,w,actor,operation,ref):
     with store.connect() as db:
         policy = store.require_admin(db,w,actor)
         roots = dict(policy.get("installed",{}))
-        entries, disabled = catalog(db,True)
+        entries, disabled = catalog(db)
         if ref not in entries:
             raise ValueError("unknown plugin")
         name = entries[ref]["id"]

@@ -57,7 +57,8 @@ def main():
         with db.connect() as conn:
             if args.command == "catalog":
                 entries, disabled = market.catalog(conn)
-                print(json.dumps({"releases":entries,"withdrawn":sorted(disabled)},indent=2))
+                print(json.dumps({"releases":entries,"withdrawn":sorted(disabled),
+                                  "usage":market.usage(conn)},indent=2))
             elif args.command == "publish-plugin":
                 if args.manifest.stat().st_size>16384:
                     parser.error("manifest exceeds 16 KiB")

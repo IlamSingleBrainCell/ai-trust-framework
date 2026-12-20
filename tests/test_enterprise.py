@@ -88,6 +88,23 @@ class Enterprise(unittest.TestCase):
         self.assertEqual(change("remove/"+ref).status_code,200)
         self.assertNotIn("installed",self.client.get(self.admin,headers=self.auth).json()["policy"])
 
+    def test_marketplace_entitlements(self):
+        from pathlib import Path
+        from aitrust.enterprise import market
+        item = json.loads(Path("examples/marketplace/enterprise-review.json").read_text())
+        item["id"] = self.w
+        with self.store.connect() as db:
+            ref = market.publish(db,self.cfg,item)
+        url = self.admin+"/plugins/install/"+ref
+        self.assertEqual(self.client.post(url,headers=self.auth).status_code,403)
+        self.store.configure(self.w,"enterprise",True)
+        self.assertEqual(self.client.post(url,headers=self.auth).status_code,200)
+        def active():
+            return self.client.get(self.admin,headers=self.auth).json()["policy"]["plugins"]
+        self.assertEqual(set(active()),{ref,"similarity@1.0.0","citations@1.0.0"})
+        self.store.configure(self.w,"team",True)
+        self.assertEqual(active(),{})
+
     def test_release_lifecycle(self):
         from aitrust.enterprise import market
         from aitrust.marketplace import plugin
@@ -102,6 +119,8 @@ class Enterprise(unittest.TestCase):
         def policy():
             return self.client.get(self.admin,headers=self.auth).json()["policy"]
         self.assertEqual(policy()["installed"],{self.w:ref})
+        with self.store.connect() as db:
+            self.assertIn({"ref":ref,"plan":"team","installations":1},market.usage(db))
         with self.store.connect() as db:
             db.execute("UPDATE at_catalog SET enabled=false WHERE ref=%s",(ref,))
         self.assertEqual(policy()["plugins"],{})

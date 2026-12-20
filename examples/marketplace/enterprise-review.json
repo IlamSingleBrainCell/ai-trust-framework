@@ -1,0 +1,12 @@
+{
+  "id": "enterprise-review",
+  "version": "1.0.0",
+  "description": "Review the most similar passages and include numbered references.",
+  "kind": "workflow",
+  "adapter": "reviewed",
+  "tier": "enterprise",
+  "requires": {
+    "similarity": "1.0.0",
+    "citations": "1.0.0"
+  }
+}
