@@ -1,0 +1,16 @@
+name = "support"
+
+[[steps]]
+id = "draft"
+agent = "research"
+inputs = ["question"]
+
+[[steps]]
+id = "verified"
+agent = "review"
+inputs = ["draft"]
+
+[[steps]]
+id = "reply"
+agent = "compose"
+inputs = ["verified"]

@@ -59,3 +59,16 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install ".[documents,postgres,redis,qdrant,chroma]" reportlab
       - run: python -m unittest discover -s tests -p test_knowledge.py -v
+  agent-integrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[agents]"
+      - run: python -m unittest discover -s tests -p test_agents.py -v
+      - run: python -m aitrust --config config/agents.toml workflow start shipping --actor operator

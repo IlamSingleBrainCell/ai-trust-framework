@@ -11,3 +11,4 @@ config/local*.toml
 knowledge/private/
 *.pem
 *.key
+workflows/local*

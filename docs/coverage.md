@@ -11,8 +11,8 @@ Each row links to a Python package. Select the implementation in a TOML overlay.
 | 5 [data](../aitrust/modules/data) | json, jsonl, [documents](knowledge.md) | source Path → validated id/text records | Connectors and data lineage |
 | 6 [retrieval](../aitrust/modules/retrieval) | keyword, jaccard, [indexed](knowledge.md) | question, retrieval settings including reader → documents | Distributed retrieval and quality evaluation |
 | 7 [storage](../aitrust/modules/storage) | jsonl, sqlite | audit Path, event → persist metadata | [Session and vector stores](knowledge.md) are configured separately |
-| 8 [orchestration](../aitrust/modules/orchestration) | standard, grounded | question, retrieve, respond → response dictionary | Durable approval workflows |
-| 9 [tools](../aitrust/modules/tools) | read_only | handler, question, documents → JSON text | Business connectors and independent authorization |
+| 8 [orchestration](../aitrust/modules/orchestration) | standard, grounded | question, retrieve, respond → response dictionary | [Reviewed workflows](agents.md) use a separate runner |
+| 9 [tools](../aitrust/modules/tools) | read_only | handler, question, documents → JSON text | [MCP, A2A, OpenAPI and webhook workflow connectors](agents.md) |
 | 10 [experience](../aitrust/modules/experience) | plain, numbered | text, documents → response dictionary | Web interface and feedback |
 | 11 [security](../aitrust/modules/security) | basic, no_email | text, policy, input or output → allow boolean | Identity, isolation and privacy review |
 | 12 [validation](../aitrust/modules/validation) | answered, verbatim | answer, documents → accept boolean | Independent factual and safety evaluation |
