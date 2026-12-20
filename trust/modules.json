@@ -1,0 +1,17 @@
+{
+  "models": ["ABS-01", "UER-03"],
+  "engineering": ["ABS-06", "GCA-01"],
+  "serving": ["CA-04", "CA-05"],
+  "gateway": ["CA-02", "CA-03"],
+  "data": ["TDI-01", "TDI-04", "TDI-06"],
+  "retrieval": ["TDI-02", "TDI-03", "TDI-05"],
+  "storage": ["GCA-02", "CA-02"],
+  "orchestration": ["CA-01", "CA-03", "UER-05"],
+  "tools": ["CA-02", "CA-06"],
+  "experience": ["ABS-05", "UER-06"],
+  "security": ["ABS-02", "ABS-03", "ABS-04"],
+  "validation": ["UER-01", "UER-02", "UER-04"],
+  "observability": ["GCA-03", "GCA-04"],
+  "finops": ["CA-03", "GCA-03"],
+  "infrastructure": ["GCA-05", "GCA-06", "CA-05"]
+}

@@ -1,0 +1,6 @@
+[
+  {"question":"returns", "status":"ok", "source":"returns", "contains":"14 days"},
+  {"question":"shipping", "status":"ok", "source":"delivery", "contains":"three business days"},
+  {"question":"zebra", "status":"abstain"},
+  {"question":"demo-forbidden", "status":"blocked"}
+]

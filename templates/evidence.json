@@ -1,5 +1,6 @@
 {
   "release": "",
+  "fingerprint": "",
   "assessments": {
     "TDI-01": {
       "status": "pending",

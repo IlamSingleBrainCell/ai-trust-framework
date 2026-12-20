@@ -1,19 +1,49 @@
-# Engineering coverage
+# Module contracts and coverage
 
-| Inventory area | Starter implementation | Further integration |
-|---|---|---|
-| 1. AI models | Extractive demo and compatible chat client | Select and evaluate a model |
-| 2. Model engineering | Configured model ID | Training, version registry, experiment tracking |
-| 3. Model serving | Client endpoint | Deploy model server separately |
-| 4. AI gateway | Endpoint and timeout settings | Gateway routing, fallback, pooled budgets |
-| 5. Data engineering | Read and validate JSON records | Ingestion, provenance and refresh pipelines |
-| 6. Knowledge and RAG | Keyword retrieval and context injection | Vector search, ranking and grounding checks |
-| 7. Storage and memory | Local file collection | Database, session state and retention |
-| 8. Orchestration | Deterministic policy, retrieve, answer path | Durable workflows and human approvals |
-| 9. Enterprise integration | Explicit read-only tool registry | Authenticated business connectors |
-| 10. Product experience | Python interface, CLI and local API | Product UI and feedback |
-| 11. Security and privacy | Demo bearer token, limits and tool allowlist | Identity, authorization, privacy and isolation |
-| 12. Validation | Control catalogue and evidence checks | Independent evaluation and evidence validation |
-| 13. Observability | Local metadata events | Central tracing, dashboards and alerts |
-| 14. FinOps | Per-instance calls and request limits | Provider billing, token and spending controls |
-| 15. Infrastructure | Docker, Compose and CI files | Deployment, monitoring and rollback |
+Each row links to a Python package. Select the implementation in a TOML overlay. Use `model.provider` for models, `retrieval.provider` for retrieval, and `modules.<area>` for the other 13. Defaults are in [default.toml](../config/default.toml). The interface column lists positional arguments in order and the expected result. Functions receive trusted application configuration. See [tests](../tests/test_modules.py) for executable contracts.
+
+| Area | Adapters | Interface | Production extension |
+|---|---|---|---|
+| 1 [models](../aitrust/modules/models) | extractive, first, chat | question, documents, model settings → text or UNKNOWN | Connect a reviewed endpoint and evaluate its quality |
+| 2 [engineering](../aitrust/modules/engineering) | benchmark | predict, labelled cases, revision → evaluation report | Training and experiment registry |
+| 3 [serving](../aitrust/modules/serving) | in_process | model callable, question, documents, settings → text | Dedicated inference hosting and scaling |
+| 4 [gateway](../aitrust/modules/gateway) | direct, local_fallback | call, primary name → text | Distributed routing and circuit breakers |
+| 5 [data](../aitrust/modules/data) | json, jsonl | source Path → validated id/text records | Connectors and data lineage |
+| 6 [retrieval](../aitrust/modules/retrieval) | keyword, jaccard | question, retrieval settings including reader → documents | Tenant-aware vector search |
+| 7 [storage](../aitrust/modules/storage) | jsonl, sqlite | audit Path, event → persist metadata | Conversation memory and managed databases |
+| 8 [orchestration](../aitrust/modules/orchestration) | standard, grounded | question, retrieve, respond → response dictionary | Durable approval workflows |
+| 9 [tools](../aitrust/modules/tools) | read_only | handler, question, documents → JSON text | Business connectors and independent authorization |
+| 10 [experience](../aitrust/modules/experience) | plain, numbered | text, documents → response dictionary | Web interface and feedback |
+| 11 [security](../aitrust/modules/security) | basic, no_email | text, policy, input or output → allow boolean | Identity, isolation and privacy review |
+| 12 [validation](../aitrust/modules/validation) | answered, verbatim | answer, documents → accept boolean | Independent factual and safety evaluation |
+| 13 [observability](../aitrust/modules/observability) | metadata | trace, status, model, monotonic start, calls → event | Central traces and alerts |
+| 14 [finops](../aitrust/modules/finops) | counter | requests or remote_calls, used, limits → allow boolean | Shared budgets and spend reporting |
+| 15 [infrastructure](../aitrust/modules/infrastructure) | local | settings → preflight report or exception | Managed provisioning and rollback |
+
+## Register an adapter
+
+Register a trusted function in the embedding process before creating the engine. TOML never imports executable code. A new adapter name selects the callable only in the registry where it was registered. Register custom tool handlers separately in `registry.tools` and list allowed names in `policy.tools`.
+
+```python
+from aitrust import Engine, Registry, load
+
+def short_answer(text, docs):
+    return len(text) <= 120 and bool(docs)
+
+registry = Registry()
+registry.register("validation", "short", short_answer)
+cfg = load()
+cfg["modules"]["validation"] = "short"
+app = Engine(cfg, registry)
+print(app.run("shipping"))
+```
+
+Use a new engine when changing configuration. Plugins run inside the host process with its permissions. Limit access to reviewed code. The read_only adapter serializes the handler's result and cannot prevent arbitrary side effects in a custom handler.
+
+## Follow a request
+
+The engine checks the request budget, input policy and tool allowlist. The orchestrator retrieves records and selects a response path. Model calls pass through the gateway, budget, serving and validation modules. Tool results skip model validation. Both paths apply output policy and response formatting. Event metadata records attempted routes, including fallback. Audit failures prevent successful delivery.
+
+The strict overlay uses Jaccard ranking, a single matching passage, an email-pattern filter, a source requirement, exact passage matching and a separate SQLite audit file. It is a demonstration of policy composition. Email filtering misses other sensitive data and exact matching cannot verify the truth of a source.
+
+The gateway fallback handles transport failures only. It never retries a quota denial. When using chat, make sure local extractive disclosure is acceptable before selecting fallback. Choose a new audit filename whenever changing storage formats.

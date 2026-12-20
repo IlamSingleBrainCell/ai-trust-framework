@@ -24,3 +24,33 @@ def assess(evidence, release, catalog="trust/controls.json"):
                 missing.append(c["id"])
         results.append({"gate": name, "blocking_controls": missing})
     return {"release": release, "ready": not any(x["blocking_controls"] for x in results), "gates": results}
+
+
+def profile(engine, mapping="trust/modules.json", catalog="trust/controls.json"):
+    """Bind approval to config and knowledge content without copying secrets."""
+    import hashlib
+    controls = json.loads(Path(mapping).read_text(encoding="utf-8"))
+    rows = json.loads(Path(catalog).read_text(encoding="utf-8"))["controls"]
+    if (set(controls) != set(engine.selected)
+            or not all(isinstance(v, list) and v for v in controls.values())
+            or {key for keys in controls.values() for key in keys} != {row["id"] for row in rows}):
+        raise ValueError("invalid module control mapping")
+    cfg = {k: dict(v) for k, v in engine.cfg.items()}
+    cfg["retrieval"]["source"] = hashlib.sha256(cfg["retrieval"]["source"].read_bytes()).hexdigest()
+    cfg["operations"]["audit"] = cfg["operations"]["audit"].name
+    signature = json.dumps([cfg, controls, rows], sort_keys=True).encode()
+    return {"fingerprint": hashlib.sha256(signature).hexdigest(),
+            "modules": {area: {"adapter": name, "controls": controls[area]}
+                        for area, name in engine.selected.items()}}
+
+
+def review(engine, evidence, release):
+    current = profile(engine)
+    result = assess(evidence, release)
+    blocked = {key for gate in result["gates"] for key in gate["blocking_controls"]}
+    result["profile_matches"] = current["fingerprint"] == evidence.get("fingerprint")
+    result["blocked_modules"] = [
+        area for area, item in current["modules"].items() if blocked.intersection(item["controls"])
+    ]
+    result["ready"] = result["ready"] and result["profile_matches"]
+    return result
