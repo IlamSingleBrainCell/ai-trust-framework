@@ -15,6 +15,7 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=console /ui/node_modules/react/umd/react.production.min.js dashboard/node_modules/react/umd/
 COPY --from=console /ui/node_modules/react-dom/umd/react-dom.production.min.js dashboard/node_modules/react-dom/umd/
+COPY --from=console /ui/node_modules/oidc-client-ts/dist/browser/oidc-client-ts.min.js dashboard/node_modules/oidc-client-ts/dist/browser/
 COPY dashboard/admin.* dashboard/style.css dashboard/
 COPY config/enterprise.toml config/default.toml config/container.toml config/strict.toml config/ollama.toml config/knowledge.toml config/agents.toml config/
 COPY knowledge/sample.json knowledge/evaluation.json knowledge/

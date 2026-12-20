@@ -1,6 +1,14 @@
-# AI Trust Framework 1.9
+# AI Trust Framework 2.0
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 2.0 workspace editions
+
+[Upgrade and commercial integration guide](docs/commercial.md) · [Enterprise setup](docs/enterprise.md) · [Release workflow](.github/workflows/delivery.yml)
+
+Community, Professional and Enterprise share one installation. Administrators can review trust checks and usage, manage keys and members, and download workspace evidence. Optional features include branded OIDC sign-in, self-service onboarding, signed subscriptions and daily metering.
+
+**Upgrading from V1.9** Back up PostgreSQL and run the enterprise `init` migration before starting V2.0. Existing plans keep their limits. Enable strict licensing only after applying grants.
 
 ## Version 1.9 developer experience
 

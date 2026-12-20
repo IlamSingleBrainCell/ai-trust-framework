@@ -21,3 +21,10 @@ form{margin:14px 0}
 .secret code{margin:10px 0}
 [role=status]{margin-bottom:12px;color:#934400}
 @media(max-width:700px){.metrics{grid-template-columns:1fr 1fr}.metric strong{font-size:21px}}
+button{background:var(--accent,#126659)}
+.trend{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse}
+.trend th,.trend td{text-align:right;border-bottom:1px solid #dfe6e9;padding:9px 3px}
+.trend th:first-child,.trend td:first-child{text-align:left}
+.trend th{color:#465f69;font-size:13px}
+details p{margin-left:20px}
+@media(max-width:560px){.trend{font-size:12px}.trend th{font-size:11px}.metrics{gap:14px}}

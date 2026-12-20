@@ -31,6 +31,10 @@ def main():
     check.add_argument("--release", required=True)
     check.add_argument("--suite", type=Path, required=True)
     check.add_argument("--evidence", type=Path)
+    meter = commands.add_parser("meter")
+    meter.add_argument("workspace")
+    meter.add_argument("--day", required=True)
+    meter.add_argument("--send",action="store_true")
     serve = commands.add_parser("serve")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8091)
@@ -44,6 +48,9 @@ def main():
                   read_json(args.source))
     elif args.command == "configure":
         db.configure(args.workspace,args.plan,not args.suspend)
+    elif args.command == "meter":
+        from .commercial import meter
+        print(json.dumps(meter(db,args.workspace,args.day,send=args.send)))
     elif args.command == "serve":
         import uvicorn
         uvicorn.run(application(cfg,db),host=args.host,port=args.port)
@@ -55,6 +62,9 @@ def main():
         result = validate(engine,json.loads(args.suite.read_text()),args.release,evidence,args.suite.parent)
         with db.connect() as conn:
             summary = {k:result[k] for k in ("release","score","demo","ready","created","suite_digest")}
+            summary["areas"] = result["areas"]
+            summary["gates"] = result["review"]["gates"]
+            summary["blocking"] = result["blocking"]
             conn.execute("INSERT INTO at_scores(workspace,fingerprint,result) VALUES(%s,%s,%s)",
                          (args.workspace,result["fingerprint"],Jsonb(summary)))
         print(json.dumps(result,indent=2))

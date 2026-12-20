@@ -195,10 +195,110 @@ class Enterprise(unittest.TestCase):
         self.store.configure(self.w,"starter",True)
         self.assertIsNone(self.client.get(self.admin,headers=self.auth).json()["trust"])
 
+    def test_licensing(self):
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        key = rsa.generate_private_key(public_exponent=65537,key_size=2048)
+        pem = key.public_key().public_bytes(Encoding.PEM,PublicFormat.SubjectPublicKeyInfo)
+        now = int(time.time())
+        def send(**override):
+            claims = dict(iss="billing",aud="aitrust-subscriptions",sub=self.w,org="north",
+                          plan="enterprise",revision=2,jti="event2",iat=now-60,exp=now+600)
+            claims.update(override)
+            token = self.jwt.encode(claims,key,algorithm="RS256",headers={"typ":"aitrust-license+jwt"})
+            return self.client.post("/subscriptions",headers={"Authorization":"Bearer "+token})
+        with patch.dict(os.environ,AITRUST_REQUIRE_LICENSE="1",AITRUST_LICENSE_ISSUER="billing",
+                        AITRUST_LICENSE_PUBLIC_KEY=pem.decode()):
+            self.assertEqual(self.client.get(self.admin,headers=self.auth).status_code,403)
+            self.assertEqual(self.client.post("/subscriptions",headers=self.auth).status_code,401)
+            self.assertEqual(send(exp=now-10).status_code,401)
+            self.assertEqual(send(org="south").status_code,403)
+            self.assertEqual(send().json()["edition"],"Enterprise")
+            self.assertEqual(send().json()["status"],"duplicate")
+            self.assertEqual(send(revision=1).status_code,403)
+            self.assertEqual(send(jti="conflict").status_code,403)
+            self.assertEqual(self.client.post(self.admin+"/keys/issue",headers=self.auth).status_code,200)
+            with self.assertRaises(ValueError):
+                self.store.configure(self.w,"team",True)
+            with self.store.connect() as db:
+                db.execute("UPDATE at_spaces SET license_until=now() WHERE workspace=%s",(self.w,))
+            self.assertEqual(self.client.get(self.admin,headers=self.auth).status_code,403)
+            self.assertEqual(send(plan="starter",revision=3,jti="cancel").status_code,200)
+            overview = self.client.get(self.admin,headers=self.auth).json()
+            self.assertTrue(overview["keys"][0]["revoked"])
+            self.assertEqual(overview["subscription"]["edition"],"Community")
+
+    def test_onboarding(self):
+        from aitrust.enterprise import application
+        from fastapi.testclient import TestClient
+        tenant = self.w+"new"
+        headers = self.token(tenant=tenant,roles=["provision","admin","user"])
+        self.assertEqual(self.client.post("/onboard",headers=headers).status_code,403)
+        with patch.dict(os.environ,AITRUST_ONBOARDING="1",AITRUST_BRAND="Trial"):
+            client = TestClient(application(self.cfg,self.store))
+        self.assertEqual(client.get("/console-settings").json()["name"],"Trial")
+        self.assertEqual(client.post("/onboard",headers=self.auth).status_code,403)
+        self.assertEqual(client.post("/onboard",headers=headers).json()["workspace"],tenant)
+        self.assertEqual(client.post("/onboard",headers=headers).status_code,409)
+        self.assertEqual(client.get("/admin/"+tenant,headers=headers).json()["policy"]["plan"],"starter")
+
+    def test_meter(self):
+        from datetime import datetime, timezone, timedelta
+        from http.server import HTTPServer, BaseHTTPRequestHandler
+        from threading import Thread
+        from urllib.error import HTTPError
+        from aitrust.enterprise.commercial import meter
+        day = (datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat()
+        with self.store.connect() as db:
+            db.execute("INSERT INTO at_daily(workspace,day,requests) VALUES(%s,%s,4)",(self.w,day))
+        calls = []
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                calls.append((self.headers["Idempotency-Key"],json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(503 if len(calls)==1 else 204)
+                self.end_headers()
+        with HTTPServer(("127.0.0.1",0),Handler) as server:
+            Thread(target=server.serve_forever,daemon=True).start()
+            try:
+                with patch.dict(os.environ,AITRUST_METER_URL=f"http://127.0.0.1:{server.server_port}",AITRUST_METER_TOKEN="test"):
+                    self.assertEqual(meter(self.store,self.w,day)["status"],"preview")
+                    with self.assertRaises(HTTPError):
+                        meter(self.store,self.w,day,send=True)
+                    self.assertEqual(meter(self.store,self.w,day,send=True)["status"],"sent")
+                    self.assertEqual(meter(self.store,self.w,day,send=True)["status"],"already sent")
+            finally:
+                server.shutdown()
+        self.assertEqual(len(calls),2)
+        self.assertEqual(calls[0],calls[1])
+        self.assertEqual(calls[0][1]["requests"],4)
+
+    def test_evidence_and_availability(self):
+        import psycopg
+        url = self.admin+"/evidence"
+        member = self.grant(["user"])
+        self.assertEqual(self.client.get(url,headers=member).status_code,403)
+        self.assertEqual(self.client.get(url,headers=self.token(tenant=self.other)).status_code,403)
+        key = self.client.post(self.admin+"/keys/issue",headers=self.auth).json()
+        result = self.client.get(url,headers=self.auth)
+        self.assertEqual(result.json()["workspace"],self.w)
+        self.assertNotIn(key["secret"],result.text)
+        self.assertNotIn("shipping",result.text)
+        with patch.object(self.store,"connect",side_effect=psycopg.OperationalError()):
+            self.assertEqual(self.client.get(url,headers=self.auth).status_code,503)
+        def read(_):
+            start = time.monotonic()
+            self.assertEqual(self.client.get(self.admin,headers=self.auth).status_code,200)
+            return time.monotonic()-start
+        with ThreadPoolExecutor(4) as pool:
+            times = sorted(pool.map(read,range(20)))
+        print("Workspace read p95 seconds", times[18])
+        self.assertLess(times[18],10)
+
     def test_browser(self):
         import shutil
         from playwright.sync_api import sync_playwright
-        proc = subprocess.Popen([sys.executable,"-m","aitrust.enterprise","serve"])
+        proc = subprocess.Popen([sys.executable,"-m","aitrust.enterprise","serve"],
+                                env=dict(os.environ,AITRUST_OIDC_CLIENT_ID="console"))
         try:
             from urllib.request import urlopen
             for _ in range(60):
@@ -212,6 +312,7 @@ class Enterprise(unittest.TestCase):
                 page = browser.new_page()
                 page.set_default_timeout(6000)
                 page.goto("http://127.0.0.1:8091/")
+                page.get_by_text("Single sign-on").wait_for()
                 page.get_by_label("Workspace ID").fill(self.w)
                 page.get_by_label("Access token").fill(self.auth["Authorization"][7:])
                 page.get_by_text("Open workspace").click()
@@ -220,8 +321,27 @@ class Enterprise(unittest.TestCase):
                 page.get_by_text("Revoke",exact=True).click()
                 page.get_by_text("Confirm",exact=True).click()
                 page.get_by_text("Revoked",exact=True).wait_for()
+                with page.expect_download() as event:
+                    page.get_by_text("Download evidence").click()
+                self.assertEqual(json.loads(event.value.path().read_text())["workspace"],self.w)
                 page.set_viewport_size({"width":375,"height":800})
                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                page.get_by_text("Sign out").click()
+                issuer = self.cfg["security"]["issuer"]
+                page.route(issuer+".well-known/openid-configuration",lambda route: route.fulfill(
+                    headers={"Access-Control-Allow-Origin":"*"},
+                    json={"issuer":issuer,"authorization_endpoint":issuer+"authorize",
+                          "token_endpoint":issuer+"token"}))
+                page.route(issuer+"authorize?*",lambda route: route.fulfill(body="Test identity provider"))
+                page.get_by_label("Workspace ID").fill(self.w)
+                page.get_by_text("Single sign-on").click()
+                page.wait_for_url(issuer+"authorize?*")
+                from urllib.parse import parse_qs, urlsplit
+                query = parse_qs(urlsplit(page.url).query)
+                self.assertEqual(query["code_challenge_method"],["S256"])
+                self.assertEqual(query["response_type"],["code"])
+                self.assertEqual(query["client_id"],["console"])
+                self.assertNotIn("access_token",query)
                 browser.close()
         finally:
             proc.terminate()

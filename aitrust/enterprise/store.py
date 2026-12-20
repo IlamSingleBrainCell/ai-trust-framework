@@ -9,6 +9,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from .commercial import EDITIONS
 from ..knowledge import identifier
 from ..modules.data import validate
 from ..security import Forbidden, Unauthorized
@@ -43,6 +44,10 @@ CREATE INDEX IF NOT EXISTS at_history_scope ON at_history(workspace,created DESC
 CREATE TABLE IF NOT EXISTS at_scores(
     workspace text REFERENCES at_spaces, created timestamptz DEFAULT now(),
     fingerprint text NOT NULL, result jsonb NOT NULL);
+ALTER TABLE at_spaces ADD COLUMN IF NOT EXISTS license_revision bigint NOT NULL DEFAULT 0;
+ALTER TABLE at_spaces ADD COLUMN IF NOT EXISTS license_until timestamptz;
+ALTER TABLE at_spaces ADD COLUMN IF NOT EXISTS license_id text;
+ALTER TABLE at_daily ADD COLUMN IF NOT EXISTS reported_at timestamptz;
 """
 
 DAY = "(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date"
@@ -74,21 +79,23 @@ class Store:
         with self.connect() as db:
             db.execute(SCHEMA)
 
-    def create(self, org, workspace, plan, actor, docs):
+    def create(self, org, workspace, plan, actor, docs, *, onboard=False):
+        if onboard and plan != "starter":
+            raise Forbidden("onboarding is Community only")
         if not validate(docs):
             raise ValueError("provide workspace knowledge")
         with self.connect() as db:
             db.execute("INSERT INTO at_spaces(organization,workspace,plan,documents) VALUES(%s,%s,%s,%s)",
                        (identifier(org), identifier(workspace), identifier(plan), Jsonb(docs)))
-            db.execute("INSERT INTO at_members VALUES(%s,%s,%s)", (workspace, actor, ["admin"]))
+            db.execute("INSERT INTO at_members VALUES(%s,%s,%s)", (workspace, actor, ["admin","user"] if onboard else ["admin"]))
             self.log(db, workspace, "platform", "created", plan)
 
     def configure(self, space, plan, enabled):
         with self.connect() as db:
             if not db.execute("""UPDATE at_spaces SET plan=%s,enabled=%s,version=version+1
-                               WHERE workspace=%s""", (plan, enabled, space)).rowcount:
+                               WHERE workspace=%s AND (license_revision=0 OR plan=%s)""", (plan, enabled, space, plan)).rowcount:
                 raise ValueError("unknown workspace")
-            if not enabled or not self.policy(space, db)["api_keys"]:
+            if not enabled or not db.execute("SELECT api_keys FROM at_plans WHERE name=%s",(plan,)).fetchone()["api_keys"]:
                 db.execute("UPDATE at_keys SET revoked=true WHERE workspace=%s", (space,))
             self.log(db, space, "platform", "configured", plan if enabled else "suspended")
 
@@ -99,10 +106,14 @@ class Store:
 
     def policy(self, w, db, lock=False):
         row = db.execute("""SELECT workspace,organization,version,plan,daily_requests,daily_micros,
-                            workflows,api_keys FROM at_spaces s JOIN at_plans p ON p.name=s.plan
+                            workflows,api_keys,license_revision,license_until<=now() AS expired FROM at_spaces s JOIN at_plans p ON p.name=s.plan
                             WHERE workspace=%s AND enabled""" + (" FOR SHARE" if lock else ""), (w,)).fetchone()
         if not row:
             raise Forbidden("workspace unavailable")
+        expired = row.pop("expired")
+        revision = row.pop("license_revision")
+        if expired or (os.getenv("AITRUST_REQUIRE_LICENSE") == "1" and row["plan"] != "starter" and not revision):
+            raise Forbidden("inactive license")
         return row
 
     def require_admin(self, db, w, actor):
@@ -112,6 +123,7 @@ class Store:
         if not db.execute("""SELECT 1 FROM at_members WHERE workspace=%s AND actor=%s
                           AND 'admin'=ANY(roles)""", (w,actor)).fetchone():
             raise Forbidden("membership changed")
+        self.policy(w,db)
 
     def member(self, w, actor, target, roles):
         if target == actor or not set(roles) <= ROLES:
@@ -186,5 +198,10 @@ class Store:
             keys = db.execute("SELECT id,issued,revoked FROM at_keys WHERE workspace=%s ORDER BY issued DESC", (w,)).fetchall()
             trust = db.execute("""SELECT result FROM at_scores WHERE workspace=%s AND fingerprint=%s
                                 ORDER BY created DESC LIMIT 1""", (w,fingerprint)).fetchone()
-            return dict(policy=policy, usage=usage, members=members, keys=keys,
+            subscription = db.execute("""SELECT license_revision AS revision,license_until AS expires
+                                       FROM at_spaces WHERE workspace=%s""",(w,)).fetchone()
+            subscription["edition"] = EDITIONS.get(policy["plan"],policy["plan"])
+            trend = db.execute("""SELECT day,requests,tokens,micros::text AS charged_micros FROM at_daily
+                               WHERE workspace=%s ORDER BY day DESC LIMIT 7""",(w,)).fetchall()
+            return dict(policy=policy, usage=usage, members=members, keys=keys, subscription=subscription,trend=trend,
                         trust=trust["result"] if trust else None)
