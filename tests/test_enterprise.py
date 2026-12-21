@@ -592,6 +592,8 @@ class Enterprise(unittest.TestCase):
 
     def test_browser(self):
         self.simulate_payment()
+        member = self.grant(["user"])
+        self.assertEqual(self.client.post(self.ask,headers=member,json={"question":"shipping"}).status_code,200)
         import shutil
         from playwright.sync_api import sync_playwright
         proc = subprocess.Popen([sys.executable,"-m","aitrust.enterprise","serve"],
@@ -660,6 +662,9 @@ class Enterprise(unittest.TestCase):
                 page.get_by_role("button",name="Menu",exact=True).click()
                 page.get_by_role("button",name="FinOps").click()
                 page.get_by_role("heading",name="FinOps",level=1).wait_for()
+                page.get_by_label("Usage metric").select_option("charged_micros")
+                page.locator(".bars progress").first.wait_for()
+                self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
                 page.get_by_text("Sign out").click()
                 issuer = self.cfg["security"]["issuer"]
                 page.route(issuer+".well-known/openid-configuration",lambda route: route.fulfill(

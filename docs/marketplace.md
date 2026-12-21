@@ -11,7 +11,7 @@ python -m aitrust.enterprise --config config/local-enterprise.toml catalog
 
 The repeatable migration adds at_catalog and at_spaces.plugins. It seeds five releases, preserves withdrawn flags and leaves existing workspaces unchanged. The runtime role needs SELECT on at_catalog and UPDATE on at_spaces.plugins and version alongside existing workspace permissions. Reserve catalog inserts and updates for operators. All replicas must use the same approved host configuration.
 
-Open a workspace as an administrator. Choose **Browse plugins**, select **Install** on citations and ask a question that has supporting evidence. The response now includes numbered citations. Use **Remove** to restore the original presentation. Installation changes the workspace version and trust fingerprint. Run workspace validation again before using new results for release decisions. Pending approvals bound to the previous fingerprint may expire.
+Open a workspace as an administrator. Choose **Marketplace**, select **Install** on citations and ask a question that has supporting evidence. The response now includes numbered citations. Use **Remove** to restore the original presentation. Installation changes the workspace version and trust fingerprint. Run workspace validation again before using new results for release decisions. Pending approvals bound to the previous fingerprint may expire.
 
 | Included release | Minimum plan | Effect |
 |---|---|---|

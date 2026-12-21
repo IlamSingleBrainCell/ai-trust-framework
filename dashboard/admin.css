@@ -54,3 +54,9 @@ details p{margin-left:20px}
 .builder fieldset,.builder .line>*,.builder .node>*,.builder pre{min-width:0;max-width:100%}
 .builder details code{overflow-wrap:anywhere}
 @media(max-width:530px){.builder .row{gap:8px}.builder .node{padding:12px}.builder .node button{padding:6px 8px}.builder .line{gap:10px}}
+
+.bars{display:grid;gap:9px;margin:20px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.bars>div{display:grid;grid-template-columns:55px minmax(0,1fr) minmax(78px,auto);align-items:center;gap:10px}
+.bars progress{width:100%;display:block;accent-color:var(--accent,#126659)}
+.bars strong{text-align:right}
+.frame select{padding:8px 10px;border-radius:7px;background:white;border:1px solid #ccd9e1;color:#163747;font-size:14px}

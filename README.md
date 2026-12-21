@@ -1,6 +1,14 @@
-# AI Trust Framework 2.3
+# AI Trust Framework 2.4
 
 A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+## Version 2.4 unified workspace and guided demo
+
+[Open the owner-only demo](https://ai-trust-studio-v24-7fa1.chattyfrog8.chatgpt.site) · [Demo guide](docs/demo.md) · [Enterprise setup](docs/enterprise.md)
+
+For a one-click local demonstration, open `demo/index.html` from the checked-out repository and select **Take tour**. No installation, credentials or network access are required. The three sample apps use local keyword matching and synthetic data.
+
+The authenticated enterprise console now groups Overview, Application builder, Marketplace, Trust Centre, FinOps, Access & keys and Customer portal in a responsive sidebar. V2.4 requires no new schema migration from V2.3.
 
 ## Version 2.3 visual application builder
 

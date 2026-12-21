@@ -15,7 +15,18 @@ function Trust({report}) {
         h('p',null,g.blocking_controls.join(', ')||'All controls reviewed')))));
 }
 function Costs({rows}) {
-  return h('section',null,h('h2',null,'FinOps'),h('p',null,'Last seven active days · UTC'),
+  const [mode,setMode]=React.useState('requests');
+  const peak=Math.max(1,...rows.map(r=>Number(r[mode])));
+  const label=r=>mode==='charged_micros'?'$'+(Number(r[mode])/1000000).toLocaleString('en-US',{maximumFractionDigits:6}):
+    Number(r[mode]).toLocaleString('en-US');
+  return h('section',null,h('div',{className:'line'},h('h2',null,'Usage trend'),
+    rows.length>0 && h('select',{'aria-label':'Usage metric',value:mode,onChange:e=>setMode(e.target.value)},
+      h('option',{value:'requests'},'Requests'),h('option',{value:'tokens'},'Tokens'),
+      h('option',{value:'charged_micros'},'USD held or charged'))),
+    h('p',null,'Last seven active days · UTC'),
+    rows.length>0 && h('div',{className:'bars'},[...rows].reverse().map(r=>h('div',{key:r.day},
+      h('span',null,r.day.slice(5)),h('progress',{max:peak,value:Number(r[mode]),'aria-label':r.day+' '+mode}),
+      h('strong',null,label(r))))),
     rows.length===0 ? h('p',null,'No usage recorded yet.') :
     h('table',{className:'trend'},h('thead',null,h('tr',null,
       ['Day','Requests','Tokens','USD held or charged'].map(x=>h('th',{key:x},x)))),
@@ -140,7 +151,7 @@ function Admin({config,manager,authenticated,problem}) {
       setItems(null); setAccount(null); setSession(s); setData(current);
     } catch(e) {
       if(!path && e.message==='Access denied') {
-         setData(null); await portal(s); setMessage('Workspace access denied. Check your subscription or contact support.');
+        setData(null); await portal(s); setMessage('Workspace access denied. Check your subscription or contact support.');
       } else { reset(); setMessage(e.message); }
     }
     finally { setBusy(false); }
