@@ -29,7 +29,7 @@ def application(manifest=Path("config/developer.json")):
         raise ValueError("sandbox requires local defaults")
     cfg["policy"]["tools"] = []
     cfg["knowledge"]["memory"] = "off"
-    app = FastAPI(title="AI Trust Sandbox",version="2.3.0",docs_url=None,redoc_url=None,
+    app = FastAPI(title="AI Trust Sandbox",version="2.4.0",docs_url=None,redoc_url=None,
                   description="Use workspace sandbox. Local sample data only. No credentials.")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1","localhost"])
 

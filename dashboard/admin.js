@@ -15,7 +15,18 @@ function Trust({report}) {
         h('p',null,g.blocking_controls.join(', ')||'All controls reviewed')))));
 }
 function Costs({rows}) {
-  return h('section',null,h('h2',null,'FinOps'),h('p',null,'Last seven active days · UTC'),
+  const [mode,setMode]=React.useState('requests');
+  const peak=Math.max(1,...rows.map(r=>Number(r[mode])));
+  const label=r=>mode==='charged_micros'?'$'+(Number(r[mode])/1000000).toLocaleString('en-US',{maximumFractionDigits:6}):
+    Number(r[mode]).toLocaleString('en-US');
+  return h('section',null,h('div',{className:'line'},h('h2',null,'Usage trend'),
+    rows.length>0 && h('select',{'aria-label':'Usage metric',value:mode,onChange:e=>setMode(e.target.value)},
+      h('option',{value:'requests'},'Requests'),h('option',{value:'tokens'},'Tokens'),
+      h('option',{value:'charged_micros'},'USD held or charged'))),
+    h('p',null,'Last seven active days · UTC'),
+    rows.length>0 && h('div',{className:'bars'},[...rows].reverse().map(r=>h('div',{key:r.day},
+      h('span',null,r.day.slice(5)),h('progress',{max:peak,value:Number(r[mode]),'aria-label':r.day+' '+mode}),
+      h('strong',null,label(r))))),
     rows.length===0 ? h('p',null,'No usage recorded yet.') :
     h('table',{className:'trend'},h('thead',null,h('tr',null,
       ['Day','Requests','Tokens','USD held or charged'].map(x=>h('th',{key:x},x)))),
@@ -84,6 +95,9 @@ function Marketplace({items,busy,change,upgrade}) {
     })));
 }
 function Admin({config,manager,authenticated,problem}) {
+  const [view,setView]=React.useState('overview');
+  const [drawer,setDrawer]=React.useState(false);
+  const dirty=React.useRef(false);
   const [building,setBuilding]=React.useState(false);
   const [session,setSession] = React.useState(null);
   const [data,setData] = React.useState(null);
@@ -95,6 +109,7 @@ function Admin({config,manager,authenticated,problem}) {
   const [busy,setBusy] = React.useState(false);
   const [pending,setPending] = React.useState(null);
   function reset(){
+    setView('overview'); setDrawer(false); dirty.current=false;
     setBuilding(false);
     setItems(null); setAccount(null); setData(null); setSession(null); setSecret(''); setMessage(''); setPending(null);
   }
@@ -113,7 +128,7 @@ function Admin({config,manager,authenticated,problem}) {
       }
       const result=await fetch(url,{headers});
       if(!result.ok) throw new Error();
-      setItems(null); setAccount(await result.json()); setSession(s); setData(null);
+      setItems(null); setAccount(await result.json()); setSession(s);
     } catch { setMessage('Customer portal request failed. Check access or try again.'); }
     finally { setBusy(false); }
   }
@@ -136,7 +151,7 @@ function Admin({config,manager,authenticated,problem}) {
       setItems(null); setAccount(null); setSession(s); setData(current);
     } catch(e) {
       if(!path && e.message==='Access denied') {
-        await portal(s); setMessage('Workspace access denied. Check your subscription or contact support.');
+        setData(null); await portal(s); setMessage('Workspace access denied. Check your subscription or contact support.');
       } else { reset(); setMessage(e.message); }
     }
     finally { setBusy(false); }
@@ -205,12 +220,43 @@ function Admin({config,manager,authenticated,problem}) {
     if (!roles.length) setPending({text:'Remove access for this subject?',path:'/members',body});
     else load(session,'/members',body);
   }
+  function workspace(content) {
+    const page=building?'builder':account?'portal':items?'market':view;
+    const icon=d=>h('svg',{viewBox:'0 0 24 24','aria-hidden':true},h('path',{d}));
+    function go(target) {
+      setDrawer(false);
+      if(target===page)return;
+      if(building && dirty.current && !confirm('Discard unsaved edits?'))return;
+      dirty.current=false;
+      setBuilding(false); setAccount(null); setItems(null); setMessage(''); setSecret(''); setPending(null);
+      setView('overview');
+      if(target==='builder') setBuilding(true);
+      else if(target==='portal') portal(session);
+      else if(target==='market') market();
+      else {setView(target); load(session);}
+      window.scrollTo(0,0);
+    }
+    const controls=Object.entries(studioPages).filter(([key])=>key!=='builder'||data?.policy.workflows);
+    return h('div',{className:'shell',onKeyDown:e=>{if(e.key==='Escape')setDrawer(false);}},
+      h('aside',{className:'rail'+(drawer?' expanded':'')},
+        h('div',{className:'logo'},icon(studioMark),config.name),
+        h('div',{className:'brandbox'},h('div',null,session.workspace,h('br'),h('small',null,data?.subscription.edition||'Workspace'))),
+        h('nav',{'aria-label':'Workspace'},controls.map(([key,[name,path]])=>h(React.Fragment,{key},
+          (key==='overview'||key==='trust')&&h('span',{className:'caption'},key==='overview'?'Workspace':'Manage'),
+          h('button',{type:'button',disabled:busy,onClick:()=>go(key),'aria-current':page===key?'page':undefined},icon(path),name)))),
+        h('div',{className:'bottom'},h('small',null,'AI Trust Framework · V2.4'))),
+      button('',()=>setDrawer(false),{className:'scrim'+(drawer?' open':''),'aria-label':'Close navigation'}),
+      h('div',{className:'frame'},h('div',{className:'topbar'},
+        button('Menu',()=>setDrawer(true),{className:'menu','aria-expanded':drawer}),
+        h('span',{className:'crumb'},config.name+' / '+studioPages[page][0]),
+        button('Sign out',reset,{disabled:busy})),content));
+  }
   const top = h('header',null,h('strong',null,config.name+'  /  Administration'),
       session && button('Sign out',reset,{disabled:busy}));
   const notice = h('div',{role:'status'}, busy?'Loading…':message);
-  if(building && session) return h(React.Fragment,null,top,h(Builder,{session,
-    close:()=>{setBuilding(false);load(session);}}));
-  if(account) return h(React.Fragment,null,top,h('main',null,notice,
+  if(building && session) return workspace(h(Builder,{session,dirtyRef:dirty,
+    close:()=>{dirty.current=false;setBuilding(false);load(session);}}));
+  if(account) return workspace(h('main',null,notice,
     h(Portal,{account,busy,action:path=>portal(session,path),back:()=>load(session)})));
   if(!data) return h(React.Fragment,null,top,h('main',{className:'login'},h('section',null,
     h('h1',null,'Workspace access'),h('p',null,'Use a workspace administrator token from your identity provider.'),
@@ -222,22 +268,21 @@ function Admin({config,manager,authenticated,problem}) {
       config.onboarding && h('label',null,'Customer name for registration',h('input',{name:'customer',maxLength:80})),
       config.onboarding && h('button',{value:'create',disabled:busy},'Create Community workspace')),notice)));
   const {policy:p,usage:u,trust:t} = data;
-  return h(React.Fragment,null,top,h('main',null,
-    h('div',{className:'line'},h('div',null,h('small',null,data.subscription.edition+' / '+(data.subscription.expires?'Expires '+data.subscription.expires.slice(0,10):'Workspace')),
-      h('h1',null,p.workspace),h('code',null,p.organization)),button('Customer portal',()=>portal(session),{disabled:busy}),button('Refresh',()=>load(session),{disabled:busy})),
+  return workspace(h('main',null,
+    h('div',{className:'line'},h('div',null,h('small',null,data.subscription.edition+' / '+p.organization),
+      h('h1',null,items?'Marketplace':view==='overview'?p.workspace:studioPages[view][0])),
+      items?button('Close marketplace',()=>setItems(null),{disabled:busy}):button('Refresh',()=>load(session),{disabled:busy})),
     notice,
-    h('div',{className:'line'},p.workflows && button('Application builder',
-      ()=>{setSecret('');setPending(null);setBuilding(true);},{disabled:busy}),button(items?'Close marketplace':'Browse plugins',
-      ()=>items?setItems(null):market(),{disabled:busy})),
     items && h(Marketplace,{items,busy,change:market,upgrade:()=>portal(session)}),
-    h('section',{className:'metrics'},
+    !items && view==='overview' && h('section',{className:'metrics'},
       card('Requests today',u.requests,'of '+p.daily_requests+' · UTC'),
       card('Charged or held','$'+u.charged_usd,'of $'+p.daily_micros/1000000+' · UTC'),
       card('Tokens today',u.tokens,u.unknowns+' unknown attempts'),
       card('Trust score',t?t.score.toFixed(1):'—',t?(t.demo?'Demo · ':t.ready?'Passed · ':'Blocked · ')+t.release:'No matching report')),
-    h('div',{className:'line'},h('h2',null,'Release evidence'),button('Download evidence',download,{disabled:busy})),
-    h(Trust,{report:t}),h(Costs,{rows:data.trend}),
-    h('fieldset',{disabled:busy},
+    !items && ['overview','trust'].includes(view) && h('div',{className:'line'},h('h2',null,'Release evidence'),button('Download evidence',download,{disabled:busy})),
+    !items && ['overview','trust'].includes(view) && h(Trust,{report:t}),
+    !items && ['overview','costs'].includes(view) && h(Costs,{rows:data.trend}),
+    !items && view==='access' && h('fieldset',{disabled:busy},
       pending && h('section',{className:'confirm'},pending.text,
         button('Confirm',()=>load(session,pending.path,pending.body)),button('Cancel',()=>setPending(null))),
       h('section',null,h('h2',null,'Workspace members'),

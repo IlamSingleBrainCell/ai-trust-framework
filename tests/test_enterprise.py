@@ -533,8 +533,67 @@ class Enterprise(unittest.TestCase):
                 response = self.client.post("/subscriptions",headers={"Authorization":"Bearer "+token})
                 self.assertEqual(response.json()["status"],status)
 
+    def test_standalone_demo(self):
+        from pathlib import Path
+        import shutil
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as runner:
+            browser = runner.chromium.launch(executable_path=shutil.which("google-chrome"))
+            page = browser.new_page(viewport={"width":1440,"height":960})
+            errors,remote = [],[]
+            page.on("pageerror",lambda exc:errors.append(str(exc)))
+            page.on("request",lambda request:remote.append(request.url) if request.url.startswith("http") else None)
+            page.set_default_timeout(5000)
+            page.goto(Path("demo/index.html").resolve().as_uri())
+            def click(name):
+                page.get_by_role("button",name=name,exact=True).click()
+            def fits():
+                self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            page.get_by_text("Workspace overview",exact=True).wait_for()
+            fits()
+            click("Take tour")
+            for _ in range(5):
+                click("Next")
+            click("Finish")
+            click("Application builder")
+            page.get_by_label("Reply template").fill("Sample {input}")
+            click("Save revision")
+            click("Run preview")
+            page.get_by_text("Sample Standard shipping",exact=False).wait_for()
+            page.get_by_label("Test question").fill("zebra")
+            click("Run preview")
+            page.get_by_text("Abstained.",exact=False).wait_for()
+            click("Marketplace")
+            page.locator("section").filter(has_text="Support reply").get_by_text("Install").click()
+            click("Open builder")
+            click("Use example")
+            click("Run preview")
+            self.assertIn("Support reply",page.locator(".output").inner_text())
+            click("Reset demo")
+            click("Reset workspace")
+            page.get_by_label("Chart metric").select_option("cost")
+            page.get_by_label("Chart period").select_option("7")
+            click("Trust Centre")
+            with page.expect_download() as download:
+                click("Export sample report")
+            self.assertFalse(json.loads(download.value.path().read_text())["ready"])
+            page.set_viewport_size({"width":375,"height":812})
+            for label in ("Overview","Application builder","FinOps","Customer portal"):
+                click("Menu")
+                click(label)
+                fits()
+            click("Mark read")
+            click("Menu")
+            click("Sign out")
+            click("Enter demo workspace")
+            self.assertEqual(remote,[])
+            self.assertEqual(errors,[])
+            browser.close()
+
     def test_browser(self):
         self.simulate_payment()
+        member = self.grant(["user"])
+        self.assertEqual(self.client.post(self.ask,headers=member,json={"question":"shipping"}).status_code,200)
         import shutil
         from playwright.sync_api import sync_playwright
         proc = subprocess.Popen([sys.executable,"-m","aitrust.enterprise","serve"],
@@ -566,7 +625,7 @@ class Enterprise(unittest.TestCase):
                 self.assertEqual(record["number"],"INV-01")
                 self.assertEqual(record["plan"],"enterprise")
                 page.get_by_text("Open workspace").click()
-                page.get_by_text("Browse plugins").click()
+                page.get_by_role("button",name="Marketplace",exact=True).click()
                 page.get_by_role("button",name="Install citations@1.0.0").click()
                 page.get_by_role("button",name="Remove citations@1.0.0").click()
                 page.get_by_role("button",name="Install citations@1.0.0").wait_for()
@@ -582,21 +641,29 @@ class Enterprise(unittest.TestCase):
                 page.get_by_text("Run preview").click()
                 page.get_by_text("Reply shipping for north",exact=False).wait_for()
                 page.get_by_text("Run demo checks").click()
-                page.get_by_text("Trust Centre",exact=True).wait_for()
+                page.get_by_role("heading",name="Trust Centre",exact=True).wait_for()
                 self.assertTrue(page.get_by_text("Publish revision 1").is_disabled())
                 page.set_viewport_size({"width":375,"height":800})
                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
                 page.set_viewport_size({"width":1280,"height":800})
                 page.get_by_text("Back to workspace").click()
+                page.get_by_role("button",name="Access & keys").click()
                 page.get_by_text("Issue key").click()
                 page.get_by_text("Rotate",exact=True).wait_for()
                 page.get_by_text("Revoke",exact=True).click()
                 page.get_by_text("Confirm",exact=True).click()
                 page.get_by_text("Revoked",exact=True).wait_for()
+                page.get_by_role("button",name="Trust Centre").click()
                 with page.expect_download() as event:
                     page.get_by_text("Download evidence").click()
                 self.assertEqual(json.loads(event.value.path().read_text())["workspace"],self.w)
                 page.set_viewport_size({"width":375,"height":800})
+                self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                page.get_by_role("button",name="Menu",exact=True).click()
+                page.get_by_role("button",name="FinOps").click()
+                page.get_by_role("heading",name="FinOps",level=1).wait_for()
+                page.get_by_label("Usage metric").select_option("charged_micros")
+                page.locator(".bars progress").first.wait_for()
                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
                 page.get_by_text("Sign out").click()
                 issuer = self.cfg["security"]["issuer"]
