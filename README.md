@@ -1,10 +1,28 @@
 # AI Trust Framework 2.4
 
-A Python 3.11+ starter for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+AI Trust Framework is a Python 3.11+ reference implementation for adding evidence-backed answers, read-only tools and release reviews to an existing product. The default demo uses local JSON and returns matching passages verbatim. It makes no model calls and requires no account, installation or API key.
+
+**Author’s note** — I developed this project independently, in my personal capacity, as part of my ongoing exploration of responsible AI engineering. The views expressed here are my own.
+
+## Why a score of 98.425/100 still blocked the demo release
+
+The [sample validation experiment](docs/centre.md) uses ten test cases and four synthetic confidence labels. All five areas passed their thresholds. The aggregate score describes this exercise only. It does not measure a production model’s accuracy.
+
+The release review separately checks for required evidence. The sample intentionally leaves controls unresolved across all six gates, so the framework reports `ready: false` even with a high score. A team must connect the review to its deployment pipeline to enforce that decision.
+
+To reproduce the result, run these commands from the repository root in a Python 3.11+ virtual environment.
+
+```sh
+python -m pip install ".[centre]"
+mkdir -p runtime
+python -m aitrust validate --release demo --report runtime/demo.json
+```
+
+Expect exit code `1` for this blocked review. Inspect `score`, `areas`, `ready` and `review.gates` in `runtime/demo.json`.
 
 ## Version 2.4 unified workspace and guided demo
 
-[Open the owner-only demo](https://ai-trust-studio-v24-7fa1.chattyfrog8.chatgpt.site) · [Demo guide](docs/demo.md) · [Enterprise setup](docs/enterprise.md)
+[Demo guide](docs/demo.md) · [Enterprise setup](docs/enterprise.md)
 
 For a one-click local demonstration, open `demo/index.html` from the checked-out repository and select **Take tour**. No installation, credentials or network access are required. The three sample apps use local keyword matching and synthetic data.
 
@@ -194,4 +212,4 @@ An untouched template deliberately fails. A valid release ID with incomplete ass
 
 ## Distribution
 
-This is an initial private starter. No open-source license has been selected. Review dependencies and distribution rights before sharing commercially.
+This repository is public for technical review and feedback. No open-source license has been selected. Review dependencies and distribution rights before sharing commercially.
