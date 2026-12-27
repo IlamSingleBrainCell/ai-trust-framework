@@ -3,13 +3,13 @@ WORKDIR /ui
 COPY dashboard/package.json ./
 RUN npm install --ignore-scripts --no-audit --omit=dev
 
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 WORKDIR /build
 COPY pyproject.toml ./
 COPY aitrust/ aitrust/
 RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir ".[enterprise,operations,centre]"
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
